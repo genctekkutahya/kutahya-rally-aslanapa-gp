@@ -1,0 +1,6 @@
+{
+  "name": "KÜTAHYA RALLY: ASLANAPA GP",
+  "description": "High-performance 3D car driving and racing game set in Aslanapa District, Kütahya Province, Türkiye with real satellite terrain imagery, authentic KGM road signs, and dynamic racing physics.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
