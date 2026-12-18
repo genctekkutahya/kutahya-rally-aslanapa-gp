@@ -44,6 +44,7 @@ interface HUDProps {
   landmarkToast: PlacedLandmarkPOI | null;
   radarToast: RadarTrapEvent | null;
   driverToast: DriverInteractionToast | null;
+  touchControlsVisible?: boolean;
   onCycleCamera: () => void;
   onCycleTimeOfDay: () => void;
   onCycleWeather: () => void;
@@ -70,6 +71,7 @@ export function HUD({
   landmarkToast,
   radarToast,
   driverToast,
+  touchControlsVisible = false,
   onCycleCamera,
   onCycleTimeOfDay,
   onCycleWeather,
@@ -116,8 +118,8 @@ export function HUD({
           : 'GRIP';
 
   return (
-    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-5">
-      {/* Top Row: Race Telemetry (Left) + Utility Controls (Right) */}
+    <div className="fixed inset-0 z-10 pointer-events-none flex flex-col justify-between p-3 sm:p-5 [@media(max-height:540px)]:p-2 safe-area-inset">
+      {/* Top Row: Race Telemetry (Left) + Compact Landscape Speed Pill (Center, Touch Mode) + Utility Controls (Right) */}
       <div className="flex items-start justify-between gap-2">
         {/* Top-Left Cluster */}
         <div className="flex flex-col gap-1.5 min-w-0">
@@ -243,6 +245,33 @@ export function HUD({
             )}
           </div>
         </div>
+
+        {/* Compact Top-Center Speed + Gear + Nitro Bar on Short Mobile Landscape Screens when Touch Pedals occupy Bottom Corners */}
+        {touchControlsVisible && (
+          <div className="hidden [@media(max-height:540px)]:flex items-center gap-2.5 px-3 py-1.5 rounded-lg bg-[#0b0e14]/90 border border-white/14 shadow-lg shrink-0">
+            <div className="flex items-baseline gap-1">
+              <span className="font-display font-bold text-2xl leading-none text-white font-mono-telemetry">
+                {telemetry.speedKmh}
+              </span>
+              <span className="text-[9px] font-semibold text-slate-400">KM/H</span>
+            </div>
+            <span className="inline-flex items-center justify-center w-6 h-6 rounded bg-amber-500 text-slate-950 font-display font-bold text-xs font-mono-telemetry">
+              {telemetry.gear}
+            </span>
+            <div className="flex flex-col w-14 gap-0.5">
+              <div className="flex justify-between text-[8px] font-mono-telemetry text-slate-300">
+                <span>N2O</span>
+                <span>{telemetry.nitro}%</span>
+              </div>
+              <div className="w-full h-1.5 rounded-sm bg-slate-800 overflow-hidden">
+                <div
+                  className={telemetry.isNitroActive ? 'h-full bg-sky-400' : 'h-full bg-amber-400'}
+                  style={{ width: `${telemetry.nitro}%` }}
+                />
+              </div>
+            </div>
+          </div>
+        )}
 
         {/* Top-Right Compact Utility Controls */}
         <div className="pointer-events-auto flex flex-wrap justify-end items-center gap-1.5 shrink-0 max-w-[180px] sm:max-w-none">
@@ -485,7 +514,11 @@ export function HUD({
       </div>
 
       {/* Bottom Row: Live Satellite Minimap (Left) + Radial Tachometer & Speedometer (Right) */}
-      <div className="flex items-end justify-between gap-4">
+      <div
+        className={`flex items-end justify-between gap-4 ${
+          touchControlsVisible ? '[@media(max-height:540px)]:hidden' : ''
+        }`}
+      >
         {/* Bottom-Left Satellite Minimap (hidden on ultra-compact mobile when touch controls are active via sm:block) */}
         <div className="hidden sm:block">
           <SatelliteMinimap

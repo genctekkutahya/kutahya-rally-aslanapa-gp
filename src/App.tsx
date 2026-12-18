@@ -456,6 +456,7 @@ export default function App() {
           landmarkToast={landmarkToast}
           radarToast={radarToast}
           driverToast={driverToast}
+          touchControlsVisible={showTouchControls}
           onCycleCamera={() => engineRef.current?.cycleCamera()}
           onCycleTimeOfDay={handleCycleTimeOfDay}
           onCycleWeather={handleCycleWeather}

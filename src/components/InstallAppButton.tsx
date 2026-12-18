@@ -44,7 +44,7 @@ export function InstallAppButton() {
         type="button"
         data-testid="pwa-install-btn"
         onClick={handleClick}
-        className="w-full py-2.5 px-3 rounded-lg bg-[#0b0e14]/88 hover:bg-emerald-950/75 border border-emerald-400/40 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
+        className="w-full py-2.5 px-3 [@media(max-height:540px)]:py-1.5 [@media(max-height:540px)]:text-[11px] rounded-lg bg-[#0b0e14]/88 hover:bg-emerald-950/75 border border-emerald-400/40 text-emerald-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition-colors cursor-pointer whitespace-nowrap"
       >
         <Download className="w-3.5 h-3.5 text-emerald-400 shrink-0" />
         ANA EKRANA EKLE

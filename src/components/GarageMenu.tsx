@@ -57,17 +57,17 @@ export function GarageMenu({
       ref={dialogRef}
       aria-labelledby={titleId}
       onClose={onClose}
-      className="m-0 max-w-none max-h-none w-full h-full bg-transparent border-0 p-3 sm:p-4 text-slate-100 backdrop:bg-transparent overflow-hidden pointer-events-none open:flex items-stretch justify-between"
+      className="m-0 max-w-none max-h-none w-full h-full bg-transparent border-0 p-3 sm:p-4 [@media(max-height:540px)]:p-2 safe-area-inset text-slate-100 backdrop:bg-transparent overflow-hidden pointer-events-none open:flex items-stretch justify-between"
     >
       {/* Left Docked Showroom Control Panel */}
-      <div className="pointer-events-auto w-full max-w-[430px] max-h-full flex flex-col rounded-xl bg-[#0b1018]/94 border border-white/15 shadow-2xl overflow-hidden">
+      <div className="pointer-events-auto w-full max-w-[430px] [@media(max-height:540px)]:max-w-[330px] max-h-full flex flex-col rounded-xl bg-[#0b1018]/94 border border-white/15 shadow-2xl overflow-hidden">
         {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2.5 border-b border-white/10">
+        <div className="flex items-center justify-between px-4 py-2.5 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5 border-b border-white/10">
           <div>
-            <h1 id={titleId} className="font-display font-bold text-lg sm:text-xl tracking-wide text-white">
+            <h1 id={titleId} className="font-display font-bold text-lg sm:text-xl [@media(max-height:540px)]:text-base tracking-wide text-white">
               ASLANAPA GARAGE
             </h1>
-            <p className="text-[11px] text-slate-400">
+            <p className="text-[11px] [@media(max-height:540px)]:hidden text-slate-400">
               Live 3D Showroom · {VEHICLES.length} Authentic Vehicles & Emblems
             </p>
           </div>
@@ -76,16 +76,16 @@ export function GarageMenu({
             autoFocus
             onClick={onClose}
             aria-label="Close Garage"
-            className="w-8 h-8 rounded-lg bg-slate-800/85 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
+            className="w-8 h-8 [@media(max-height:540px)]:w-7 [@media(max-height:540px)]:h-7 rounded-lg bg-slate-800/85 hover:bg-slate-700 text-slate-200 flex items-center justify-center transition-colors cursor-pointer"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Scrollable Fleet List + Active Vehicle Specs & Live Paint Swatches */}
-        <div className="flex-1 overflow-y-auto modal-scroll p-3.5 flex flex-col gap-3">
-          {/* 4 Iconic Turkish Vehicle Selector Grid */}
-          <div className="grid grid-cols-1 gap-1.5">
+        <div className="flex-1 overflow-y-auto modal-scroll p-3.5 [@media(max-height:540px)]:p-2.5 flex flex-col gap-3 [@media(max-height:540px)]:gap-2">
+          {/* Iconic Vehicle Selector Grid */}
+          <div className="grid grid-cols-1 gap-1.5 [@media(max-height:540px)]:gap-1">
             {VEHICLES.map((v) => {
               const isSelected = v.id === activeVehicle.id;
               const vPaint = selectedPaints[v.id] || v.primaryColor;
@@ -95,7 +95,7 @@ export function GarageMenu({
                   type="button"
                   data-testid={`garage-vehicle-${v.id}`}
                   onClick={() => onSelectVehicle(v.id)}
-                  className={`w-full text-left px-3 py-2 rounded-lg border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
+                  className={`w-full text-left px-3 py-2 [@media(max-height:540px)]:px-2.5 [@media(max-height:540px)]:py-1.5 rounded-lg border transition-colors cursor-pointer flex items-center justify-between gap-3 ${
                     isSelected
                       ? 'bg-slate-800/95 border-amber-400'
                       : 'bg-slate-900/75 border-white/10 hover:border-white/25 hover:bg-slate-800/60'
@@ -217,14 +217,14 @@ export function GarageMenu({
         </div>
 
         {/* Footer CTA */}
-        <div className="flex items-center justify-between px-4 py-3 border-t border-white/10 bg-[#080c12]">
-          <span className="text-[11px] text-slate-400">
+        <div className="flex items-center justify-between px-4 py-3 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-2 border-t border-white/10 bg-[#080c12]">
+          <span className="text-[11px] text-slate-400 [@media(max-height:540px)]:text-[10px]">
             360° Live View · Aslanapa Center
           </span>
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs tracking-wider transition-colors cursor-pointer whitespace-nowrap"
+            className="px-4 py-2 [@media(max-height:540px)]:px-3 [@media(max-height:540px)]:py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-display font-bold text-xs tracking-wider transition-colors cursor-pointer whitespace-nowrap"
           >
             CONFIRM VEHICLE
           </button>
