@@ -6,6 +6,13 @@ export type TimeOfDay = 'noon' | 'sunset' | 'night';
 
 export type WeatherMode = 'clear' | 'rain' | 'snow';
 
+export type TrackId = 'aslanapa' | 'kutahya';
+
+export const TRACK_LABELS: Record<TrackId, string> = {
+  aslanapa: 'Aslanapa GP',
+  kutahya: 'Kütahya Merkez GP',
+};
+
 export type CameraMode = 'chase' | 'farChase' | 'hood' | 'bumper';
 
 export type SatelliteProvider = 'esri' | 'google_satellite' | 'google_hybrid' | 'procedural';
@@ -45,11 +52,13 @@ export interface RadarTrapEvent {
   isOverLimit: boolean;
   isNewRecord: boolean;
   bestSpeedKmh: number;
+  highwayLabel?: string;
 }
 
 export interface TelemetrySnapshot {
   phase: GamePhase;
   mode: GameMode;
+  trackId: TrackId;
   speedKmh: number;
   rpm: number;
   maxRpm: number;
@@ -87,6 +96,7 @@ export interface TelemetrySnapshot {
 
 export interface RaceFinishResult {
   mode: GameMode;
+  trackId?: TrackId;
   isTractorCup?: boolean;
   vehicleId: string;
   vehicleName: string;
@@ -136,9 +146,11 @@ export const STORAGE_KEYS = {
   MAP_SETTINGS: 'kutahya_rally_map_settings_v1',
   SELECTED_VEHICLE: 'kutahya_rally_vehicle_v2',
   SELECTED_PAINTS: 'kutahya_rally_paints_v1',
+  SELECTED_TRACK: 'kutahya_rally_track_v1',
   TIME_OF_DAY: 'kutahya_rally_tod_v1',
   WEATHER: 'kutahya_rally_weather_v1',
   RADAR_RECORD: 'kutahya_rally_d240_radar_best_v1',
+  RADAR_RECORD_KUTAHYA: 'kutahya_rally_d650_radar_best_v1',
   LEADERBOARD: 'kutahya_rally_leaderboard_v1',
   PLAYER_NAME: 'kutahya_rally_player_name_v1',
 };

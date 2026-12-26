@@ -1,10 +1,12 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Car, Check, Flag, Globe, Home, Play, RotateCcw, Trophy } from 'lucide-react';
-import { GameMode, RaceFinishResult, STORAGE_KEYS } from '../game/config/constants';
+import { GameMode, RaceFinishResult, STORAGE_KEYS, TrackId } from '../game/config/constants';
+import { getTrackById } from '../game/config/kutahyaGeoData';
 import { formatLapTimeMs, leaderboardService } from '../services/leaderboardService';
 
 interface PauseModalProps {
   mode?: GameMode;
+  trackId?: TrackId;
   canFinishTimeTrial?: boolean;
   onResume: () => void;
   onFinishTimeTrial?: () => void;
@@ -16,6 +18,7 @@ interface PauseModalProps {
 
 export function PauseModal({
   mode,
+  trackId = 'aslanapa',
   canFinishTimeTrial,
   onResume,
   onFinishTimeTrial,
@@ -52,7 +55,7 @@ export function PauseModal({
         <h1 id={titleId} className="font-display font-bold text-2xl tracking-wider text-white">
           PAUSED
         </h1>
-        <p className="text-xs text-slate-400 mt-0.5">Aslanapa GP · Kütahya</p>
+        <p className="text-xs text-slate-400 mt-0.5">{getTrackById(trackId).pauseSubtitle}</p>
       </div>
 
       <div className="flex flex-col gap-2.5">
@@ -145,6 +148,7 @@ export function FinishModal({
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const titleId = useId();
   const isTimeTrial = result.mode === 'timetrial';
+  const track = getTrackById(result.trackId ?? 'aslanapa');
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -172,6 +176,7 @@ export function FinishModal({
         vehicleId: result.vehicleId,
         vehicleName: result.vehicleName,
         mode: result.mode,
+        trackId: result.trackId ?? 'aslanapa',
         bestLapMs: result.bestLapMs,
         totalTimeMs: result.totalTimeMs,
       });
@@ -192,10 +197,10 @@ export function FinishModal({
           <div>
             <div className="text-xs font-semibold tracking-widest text-amber-400">
               {isTimeTrial
-                ? 'HOT LAP SESSION · ASLANAPA GP'
+                ? `HOT LAP SESSION · ${track.name}`
                 : result.isTractorCup
-                  ? 'ASLANAPA TRAKTÖR KUPASI · KÖY DERBİSİ'
-                  : 'CHECKERED FLAG · ASLANAPA GP'}
+                  ? `${track.id === 'kutahya' ? 'KÜTAHYA' : 'ASLANAPA'} TRAKTÖR KUPASI · KÖY DERBİSİ`
+                  : `CHECKERED FLAG · ${track.name}`}
             </div>
             <h1 id={titleId} className="font-display font-bold text-3xl text-white mt-0.5">
               {isTimeTrial
@@ -294,7 +299,7 @@ export function FinishModal({
           {!submitted ? (
             <form onSubmit={handleSubmit} className="flex flex-col gap-2 pt-2 border-t border-white/10">
               <label htmlFor="driver-name-input" className="text-xs font-semibold text-slate-300">
-                Record your time on the Aslanapa GP Leaderboard
+                Record your time on the {track.name} Leaderboard
               </label>
               <div className="flex gap-2">
                 <input

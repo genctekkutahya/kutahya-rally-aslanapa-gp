@@ -1,6 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { ASLANAPA_LANDMARKS, ROAD_SIGN_PLACEMENTS } from '../config/kutahyaGeoData';
+import {
+  ASLANAPA_LANDMARKS,
+  getTrackById,
+  KUTAHYA_MERKEZ_TRACK,
+  ROAD_SIGN_PLACEMENTS,
+  TRACKS,
+} from '../config/kutahyaGeoData';
 import {
   AI_RIVALS,
   getRivalsForPlayerVehicle,
@@ -325,4 +331,43 @@ test('Kütahya Rain and Winter Snow weather reduce lateral tire grip in the DİK
     Math.abs(snowCar.state.lateralSpeedMs) > Math.abs(clearCar.state.lateralSpeedMs) * 1.35,
     `Expected snow lateral slide (${Math.abs(snowCar.state.lateralSpeedMs).toFixed(2)} m/s) > clear (${Math.abs(clearCar.state.lateralSpeedMs).toFixed(2)} m/s)`
   );
+});
+
+test('Kütahya Merkez GP track builds a continuous ~6.1 km closed circuit with all 6 landmarks clear of asphalt', () => {
+  assert.equal(TRACKS.length, 2);
+  assert.equal(getTrackById('kutahya').id, 'kutahya');
+  assert.equal(getTrackById('aslanapa').id, 'aslanapa');
+
+  const track = KUTAHYA_MERKEZ_TRACK;
+  const spline = new RoadSpline(track.controlPoints, 720, track.townFlattenCenter);
+  assert.ok(
+    spline.totalLength > 5200 && spline.totalLength < 6800,
+    `Expected ~6.1 km Kütahya Merkez circuit, got ${Math.round(spline.totalLength)}m`
+  );
+
+  const startPose = spline.getInterpolatedPose(0);
+  const terrainUnderRoad = spline.getTerrainHeightAt(startPose.position.x, startPose.position.z);
+  assert.ok(terrainUnderRoad < startPose.position.y, 'Terrain under Kütahya asphalt must stay below road');
+
+  assert.equal(track.landmarks.length, 6);
+  const placed: { id: string; x: number; z: number }[] = [];
+  for (const lm of track.landmarks) {
+    assert.ok(lm.t >= 0 && lm.t < 1, `Invalid spline t for ${lm.id}`);
+    assert.ok(lm.offsetFromEdge >= 12, `${lm.id} must sit well clear of the asphalt edge`);
+    const pose = spline.getInterpolatedPose(lm.t);
+    const sideSign = lm.side === 'right' ? 1 : -1;
+    const dist = pose.width * 0.5 + lm.offsetFromEdge;
+    const x = pose.position.x + pose.right.x * dist * sideSign;
+    const z = pose.position.z + pose.right.z * dist * sideSign;
+    const proj = spline.projectPoint(x, z);
+    assert.equal(proj.isOnRoad, false, `${lm.id} must not overlap road asphalt`);
+    placed.push({ id: lm.id, x, z });
+  }
+
+  for (let i = 0; i < placed.length; i++) {
+    for (let j = i + 1; j < placed.length; j++) {
+      const gap = Math.hypot(placed[i].x - placed[j].x, placed[i].z - placed[j].z);
+      assert.ok(gap > 50, `Kütahya landmarks ${placed[i].id} and ${placed[j].id} too close (${gap.toFixed(1)}m)`);
+    }
+  }
 });

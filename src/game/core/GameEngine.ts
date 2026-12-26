@@ -12,13 +12,13 @@ import {
   MinimapActor,
   RaceFinishResult,
   RadarTrapEvent,
-  STORAGE_KEYS,
   TelemetrySnapshot,
   TimeOfDay,
   TOTAL_RACE_LAPS,
+  TrackId,
   WeatherMode,
 } from '../config/constants';
-import { getZoneForT } from '../config/kutahyaGeoData';
+import { getTrackById, getZoneForT, TrackDefinition } from '../config/kutahyaGeoData';
 import { getRivalsForPlayerVehicle, getVehicleById, VehicleSpec } from '../config/vehicles';
 import { ProceduralAudioEngine } from '../audio/ProceduralAudioEngine';
 import { AIRacerController } from '../entities/AIRacerController';
@@ -263,8 +263,10 @@ function createNightStarfield(): {
  * Turkish KGM road signage, procedural Web Audio, and throttled HUD telemetry emission.
  */
 export class GameEngine {
-  public readonly spline: RoadSpline;
-  public readonly satelliteManager: SatelliteTileManager;
+  public spline: RoadSpline;
+  public satelliteManager: SatelliteTileManager;
+  private track: TrackDefinition;
+  private latestMapSettings: MapSettings;
 
   private readonly container: HTMLElement;
   private readonly callbacks: GameEngineCallbacks;
@@ -297,11 +299,11 @@ export class GameEngine {
   private readonly starfield: ReturnType<typeof createNightStarfield>;
   private readonly activeSunOffset = new THREE.Vector3(140, 220, 95);
 
-  // World Systems
-  private readonly terrain: BuiltTerrain;
-  private readonly roadNet: BuiltRoadNetwork;
-  private readonly signs: BuiltSignSystem;
-  private readonly envProps: BuiltEnvironment;
+  // World Systems (rebuilt cleanly in place when switching tracks)
+  private terrain: BuiltTerrain;
+  private roadNet: BuiltRoadNetwork;
+  private signs: BuiltSignSystem;
+  private envProps: BuiltEnvironment;
   private readonly particles: ParticleSystem;
   private readonly weatherSystem: WeatherPrecipitationSystem;
 
@@ -355,13 +357,16 @@ export class GameEngine {
     initialTimeOfDay: TimeOfDay,
     initialWeather: WeatherMode,
     initialMapSettings: MapSettings,
+    initialTrackId: TrackId,
     callbacks: GameEngineCallbacks
   ) {
     this.container = container;
     this.callbacks = callbacks;
     this.timeOfDay = initialTimeOfDay;
     this.weather = initialWeather;
+    this.latestMapSettings = { ...initialMapSettings };
     this.graphicsQuality = initialMapSettings.graphicsQuality;
+    this.track = getTrackById(initialTrackId);
     this.vehicleSpec = getVehicleById(initialVehicleId);
     this.activePaintHex = initialPaintHex || this.vehicleSpec.primaryColor;
 
@@ -487,18 +492,24 @@ export class GameEngine {
       this.bloomPass = null;
     }
 
-    // World Generation (Spline -> Satellite Tiles -> Terrain -> Road -> Signs -> Props)
-    this.spline = new RoadSpline();
-    this.satelliteManager = new SatelliteTileManager(maxAniso, () => {
-      if (!this.disposed) {
-        this.callbacks.onSatelliteTilesUpdated();
-      }
-    });
+    // World Generation (Track -> Spline -> Satellite Tiles -> Terrain -> Road -> Signs -> Props)
+    this.spline = new RoadSpline(this.track.controlPoints, 720, this.track.townFlattenCenter);
+    this.satelliteManager = new SatelliteTileManager(
+      maxAniso,
+      () => {
+        if (!this.disposed) {
+          this.callbacks.onSatelliteTilesUpdated();
+        }
+      },
+      this.track.originLat,
+      this.track.originLon,
+      this.track.id
+    );
 
     this.terrain = buildSatelliteTerrain(this.spline, this.satelliteManager, maxAniso);
-    this.roadNet = buildRoadNetwork(this.spline, maxAniso);
-    this.signs = buildTurkishRoadSigns(this.spline, maxAniso);
-    this.envProps = buildEnvironmentProps(this.spline, maxAniso);
+    this.roadNet = buildRoadNetwork(this.spline, maxAniso, this.track);
+    this.signs = buildTurkishRoadSigns(this.spline, maxAniso, this.track);
+    this.envProps = buildEnvironmentProps(this.spline, maxAniso, this.track);
     this.particles = new ParticleSystem();
     this.weatherSystem = new WeatherPrecipitationSystem();
 
@@ -531,11 +542,11 @@ export class GameEngine {
       this.aiRacers.push(ai);
     }
 
-    // 3 Slow-Moving Rural NPC Tractors (Örenköy, Kureyşler, Çalköy)
+    // 3 Slow-Moving Rural NPC Tractors (track-aware village/peri-urban names)
     this.tractorTraffic = new TractorTrafficController(maxAniso);
     this.tractorTraffic.setEnabled(initialMapSettings.ruralTractorTraffic);
     this.tractorTraffic.setVisible(false);
-    this.tractorTraffic.reset(this.spline);
+    this.tractorTraffic.setTrack(this.track.id, this.spline);
     this.scene.add(this.tractorTraffic.group);
 
     // Audio & Input
@@ -629,6 +640,65 @@ export class GameEngine {
     this.cameraController.updateTitleShowcase(this.playerPhysics.state, 0.016);
   }
 
+  public getTrack(): TrackDefinition {
+    return this.track;
+  }
+
+  /**
+   * Switches between Aslanapa GP and Kütahya Merkez GP cleanly in place without recreating WebGLRenderer.
+   */
+  public selectTrack(trackId: TrackId): void {
+    if (trackId === this.track.id || this.disposed) return;
+
+    const maxAniso = this.renderer.capabilities.getMaxAnisotropy();
+
+    // Remove & dispose previous track's 3D world systems
+    this.scene.remove(this.terrain.group, this.roadNet.group, this.signs.group, this.envProps.group);
+    this.terrain.dispose();
+    this.roadNet.dispose();
+    this.signs.dispose();
+    this.envProps.dispose();
+    this.satelliteManager.dispose();
+
+    // Build new track world systems
+    this.track = getTrackById(trackId);
+    this.spline = new RoadSpline(this.track.controlPoints, 720, this.track.townFlattenCenter);
+    this.satelliteManager = new SatelliteTileManager(
+      maxAniso,
+      () => {
+        if (!this.disposed) {
+          this.callbacks.onSatelliteTilesUpdated();
+        }
+      },
+      this.track.originLat,
+      this.track.originLon,
+      this.track.id
+    );
+
+    this.terrain = buildSatelliteTerrain(this.spline, this.satelliteManager, maxAniso);
+    this.roadNet = buildRoadNetwork(this.spline, maxAniso, this.track);
+    this.signs = buildTurkishRoadSigns(this.spline, maxAniso, this.track);
+    this.envProps = buildEnvironmentProps(this.spline, maxAniso, this.track);
+
+    this.scene.add(this.terrain.group, this.roadNet.group, this.signs.group, this.envProps.group);
+    this.tractorTraffic.setTrack(this.track.id, this.spline);
+    this.particles.clear();
+    this.visitedLandmarks.clear();
+    this.landmarkCooldowns.clear();
+    this.radarCooldownSec = 0;
+
+    this.applyAtmosphereAndWeather();
+    void this.satelliteManager.loadProvider(this.latestMapSettings);
+    this.callbacks.onSatelliteTilesUpdated();
+
+    if (this.phase === 'title') {
+      this.positionGridForTitle();
+      this.emitTelemetry();
+    } else {
+      this.startMode(this.mode);
+    }
+  }
+
   public getLandmarkPois(): PlacedLandmarkPOI[] {
     return this.envProps.landmarkPois;
   }
@@ -688,7 +758,7 @@ export class GameEngine {
     this.roadNet.setCheckpointsVisible(mode !== 'freeroam');
     this.roadNet.highlightCheckpoint(0);
 
-    const startZone = getZoneForT(spawnT);
+    const startZone = getZoneForT(spawnT, this.track.zones);
     this.lastZoneId = startZone.id;
     this.callbacks.onZoneChanged(startZone.name, startZone.subtitle);
 
@@ -1121,6 +1191,7 @@ export class GameEngine {
   }
 
   public applyMapSettings(settings: MapSettings): void {
+    this.latestMapSettings = { ...settings };
     this.tractorTraffic.setEnabled(settings.ruralTractorTraffic);
     this.applyGraphicsQuality(settings.graphicsQuality);
     void this.satelliteManager.loadProvider(settings);
@@ -1272,6 +1343,7 @@ export class GameEngine {
 
     return {
       mode: this.mode,
+      trackId: this.track.id,
       isTractorCup: this.isTractorCupActive(),
       vehicleId: this.vehicleSpec.id,
       vehicleName: this.vehicleSpec.name,
@@ -1373,7 +1445,7 @@ export class GameEngine {
     const prevT = this.playerPhysics.state.roadT;
 
     const input = this.inputManager.getVehicleInput(dt);
-    this.playerPhysics.step(input, dt, this.spline, this.weather);
+    this.playerPhysics.step(input, dt, this.spline, this.weather, this.track.slipperyZoneRange);
     const pState = this.playerPhysics.state;
 
     // Horn (H), High-Beam Flash / Selektör (F), and yielding village tractors
@@ -1399,7 +1471,7 @@ export class GameEngine {
       const isOverLimit = speedKmh > limitKmh;
       let prevBest = 0;
       try {
-        prevBest = Number(window.localStorage.getItem(STORAGE_KEYS.RADAR_RECORD) || '0') || 0;
+        prevBest = Number(window.localStorage.getItem(this.track.radarStorageKey) || '0') || 0;
       } catch {
         // ignore storage restrictions
       }
@@ -1407,7 +1479,7 @@ export class GameEngine {
       const bestSpeedKmh = Math.max(prevBest, speedKmh);
       if (isNewRecord) {
         try {
-          window.localStorage.setItem(STORAGE_KEYS.RADAR_RECORD, String(bestSpeedKmh));
+          window.localStorage.setItem(this.track.radarStorageKey, String(bestSpeedKmh));
         } catch {
           // ignore storage restrictions
         }
@@ -1422,11 +1494,12 @@ export class GameEngine {
         isOverLimit,
         isNewRecord,
         bestSpeedKmh,
+        highwayLabel: this.track.radarHighwayLabel,
       });
     }
 
     // Zone detection banner trigger
-    const zone = getZoneForT(pState.roadT);
+    const zone = getZoneForT(pState.roadT, this.track.zones);
     if (zone.id !== this.lastZoneId) {
       this.lastZoneId = zone.id;
       this.callbacks.onZoneChanged(zone.name, zone.subtitle);
@@ -1700,8 +1773,8 @@ export class GameEngine {
 
   private emitTelemetry(): void {
     const p = this.playerPhysics.state;
-    const gps = worldToLatLon(p.x, p.z);
-    const zone = getZoneForT(p.roadT);
+    const gps = worldToLatLon(p.x, p.z, this.track.originLat, this.track.originLon);
+    const zone = getZoneForT(p.roadT, this.track.zones);
 
     const actors: MinimapActor[] = [
       {
@@ -1740,6 +1813,7 @@ export class GameEngine {
     this.callbacks.onTelemetry({
       phase: this.phase,
       mode: this.mode,
+      trackId: this.track.id,
       speedKmh: Math.round(p.speedKmh),
       rpm: Math.round(p.rpm),
       maxRpm: this.vehicleSpec.physics.maxRpm,
@@ -1761,7 +1835,7 @@ export class GameEngine {
       currentZone: zone,
       gpsLat: gps.lat,
       gpsLon: gps.lon,
-      elevationM: worldYToElevationM(p.y),
+      elevationM: worldYToElevationM(p.y, this.track.baseElevationM),
       cameraMode: this.cameraController.mode,
       timeOfDay: this.timeOfDay,
       weather: this.weather,

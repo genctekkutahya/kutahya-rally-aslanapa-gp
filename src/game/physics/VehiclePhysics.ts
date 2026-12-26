@@ -179,13 +179,19 @@ export class VehiclePhysics {
    * Steps vehicle physics forward by dt (clamped safely to <= 0.05s) with dynamic
    * Kütahya weather traction & functional "DİKKAT KAYGAN YOL" mountain-pass grip physics!
    */
-  public step(input: VehicleInput, dtRaw: number, spline?: RoadSpline, weather: WeatherMode = 'clear'): void {
+  public step(
+    input: VehicleInput,
+    dtRaw: number,
+    spline?: RoadSpline,
+    weather: WeatherMode = 'clear',
+    slipperyZoneRange: [number, number] = [0.58, 0.84]
+  ): void {
     const dt = Math.min(Math.max(dtRaw, 0.001), 0.05);
     const s = this.state;
     const cfg = this.config;
 
-    // Çalköy & Göynükören highland forest pass (t = 0.58..0.84, marked by KGM "DİKKAT KAYGAN YOL" sign at t = 0.695)
-    const inMountainSlipperyPass = s.roadT >= 0.58 && s.roadT <= 0.84;
+    // Highland / fortress shaded mountain pass (marked by KGM "DİKKAT KAYGAN YOL" sign)
+    const inMountainSlipperyPass = s.roadT >= slipperyZoneRange[0] && s.roadT <= slipperyZoneRange[1];
     s.isSlipperyZone = weather !== 'clear' || inMountainSlipperyPass;
 
     // Compute realistic tire-to-surface grip multiplier from weather + AWD/4x4 drivetrain + mountain pass shade

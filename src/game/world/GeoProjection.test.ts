@@ -44,3 +44,21 @@ test('Elevation and coordinate formatting match Aslanapa 1000m highland altitude
   assert.equal(worldYToElevationM(38.4), 1038);
   assert.equal(formatLatLon(39.216, 29.87), '39.2160° N, 29.8700° E');
 });
+
+test('Kütahya Merkez GP origin (Zafer Meydanı 39.4200° N, 29.9850° E, 970m) projects and tiles accurately', () => {
+  const kLat = 39.4200;
+  const kLon = 29.9850;
+  const origin = latLonToWorld(kLat, kLon, kLat, kLon);
+  assert.ok(Math.abs(origin.x) < 1e-6);
+  assert.ok(Math.abs(origin.z) < 1e-6);
+
+  const back = worldToLatLon(0, 0, kLat, kLon);
+  assert.ok(Math.abs(back.lat - kLat) < 1e-6);
+  assert.ok(Math.abs(back.lon - kLon) < 1e-6);
+
+  const tile = latLonToTileXY(kLat, kLon, 15);
+  const bounds = tileXYToWorldBounds(tile.x, tile.y, 15, kLat, kLon);
+  assert.ok(bounds.minX <= 0 && bounds.maxX >= 0, 'Kütahya center tile X bounds should contain 0');
+  assert.ok(bounds.minZ <= 0 && bounds.maxZ >= 0, 'Kütahya center tile Z bounds should contain 0');
+  assert.equal(worldYToElevationM(46, 970), 1016);
+});

@@ -1,4 +1,12 @@
-import { ZoneInfo } from './constants';
+import {
+  STORAGE_KEYS,
+  TrackId,
+  WORLD_BASE_ELEVATION_M,
+  WORLD_ORIGIN_LAT,
+  WORLD_ORIGIN_LON,
+  ZoneInfo,
+} from './constants';
+import { KUTAHYA_MERKEZ_TRACK } from './kutahyaMerkezData';
 
 export interface RoadControlPoint {
   x: number;
@@ -37,16 +45,10 @@ export interface RoadSignPlacement {
   value?: string;
 }
 
-export type LandmarkCategory = 'fuel' | 'business' | 'school';
+export type LandmarkCategory = 'fuel' | 'business' | 'school' | 'monument';
 
-export interface AslanapaLandmarkDef {
-  id:
-    | 'okumuslar-petrol'
-    | 'pinar-giyim'
-    | 'esenler-insaat'
-    | 'aslanapa-anadolu-lisesi'
-    | 'sehit-ramazan-yel-ortaokulu'
-    | 'aslanapa-ilkokulu';
+export interface LandmarkDef {
+  id: string;
   name: string;
   shortLabel: string;
   subtitle: string;
@@ -56,6 +58,46 @@ export interface AslanapaLandmarkDef {
   offsetFromEdge: number;
   exclusionRadius: number;
   hasSchoolCrosswalk?: boolean;
+}
+
+export type AslanapaLandmarkDef = LandmarkDef;
+
+export interface ChevronCurveRange {
+  tStart: number;
+  tEnd: number;
+  outsideSide: 'left' | 'right';
+  count: number;
+}
+
+export interface TrackDefinition {
+  id: TrackId;
+  name: string;
+  shortName: string;
+  originLat: number;
+  originLon: number;
+  baseElevationM: number;
+  coordLabel: string;
+  locationLine: string;
+  settingsOriginLine: string;
+  minimapTitle: string;
+  freeRoamTitle: string;
+  startGridLabel: string;
+  pauseSubtitle: string;
+  gantryTitle: string;
+  gantrySubtitle: string;
+  gantryHighwayCode: string;
+  kmMarkerRouteCode: string;
+  radarHighwayLabel: string;
+  radarTrapT: number;
+  radarStorageKey: string;
+  slipperyZoneRange: [number, number];
+  townFlattenCenter: { x: number; z: number; innerRadius: number; outerRadius: number };
+  townSidewalkRanges: [number, number][];
+  controlPoints: RoadControlPoint[];
+  zones: ZoneInfo[];
+  signs: RoadSignPlacement[];
+  chevrons: ChevronCurveRange[];
+  landmarks: LandmarkDef[];
 }
 
 /**
@@ -473,7 +515,7 @@ export const ROAD_SIGN_PLACEMENTS: RoadSignPlacement[] = [
 /**
  * Curve sections where reflective red-white chevron boards are automatically placed on the outside edge.
  */
-export const CHEVRON_CURVE_RANGES: { tStart: number; tEnd: number; outsideSide: 'left' | 'right'; count: number }[] = [
+export const CHEVRON_CURVE_RANGES: ChevronCurveRange[] = [
   { tStart: 0.24, tEnd: 0.29, outsideSide: 'left', count: 5 },
   { tStart: 0.54, tEnd: 0.585, outsideSide: 'left', count: 5 },
   { tStart: 0.655, tEnd: 0.70, outsideSide: 'right', count: 5 },
@@ -482,12 +524,54 @@ export const CHEVRON_CURVE_RANGES: { tStart: number; tEnd: number; outsideSide: 
   { tStart: 0.885, tEnd: 0.925, outsideSide: 'right', count: 4 },
 ];
 
-export function getZoneForT(t: number): ZoneInfo {
+export const ASLANAPA_TRACK: TrackDefinition = {
+  id: 'aslanapa',
+  name: 'ASLANAPA GP',
+  shortName: 'Aslanapa GP',
+  originLat: WORLD_ORIGIN_LAT,
+  originLon: WORLD_ORIGIN_LON,
+  baseElevationM: WORLD_BASE_ELEVATION_M,
+  coordLabel: '39.2160° N · 29.8700° E · 1000m',
+  locationLine: 'Kütahya Province, Türkiye · 5.5 km Highland Circuit',
+  settingsOriginLine: 'Origin Anchor: Aslanapa District Center (39.2160° N, 29.8700° E · 1000m)',
+  minimapTitle: 'ASLANAPA · KÜTAHYA',
+  freeRoamTitle: 'Kütahya · Aslanapa',
+  startGridLabel: 'ASLANAPA İLÇE MERKEZİ · START GRID',
+  pauseSubtitle: 'Aslanapa GP · Kütahya',
+  gantryTitle: 'KÜTAHYA RALLY · ASLANAPA GP',
+  gantrySubtitle: 'BAŞLANGIÇ / BİTİŞ  •  ASLANAPA İLÇE MERKEZİ  •  1000m',
+  gantryHighwayCode: 'D-240',
+  kmMarkerRouteCode: '43-51',
+  radarHighwayLabel: 'D-240',
+  radarTrapT: 0.472,
+  radarStorageKey: STORAGE_KEYS.RADAR_RECORD,
+  slipperyZoneRange: [0.58, 0.84],
+  townFlattenCenter: { x: 0, z: -55, innerRadius: 125, outerRadius: 260 },
+  townSidewalkRanges: [
+    [0, 0.072],
+    [0.968, 1.0],
+  ],
+  controlPoints: CIRCUIT_CONTROL_POINTS,
+  zones: CIRCUIT_ZONES,
+  signs: ROAD_SIGN_PLACEMENTS,
+  chevrons: CHEVRON_CURVE_RANGES,
+  landmarks: ASLANAPA_LANDMARKS,
+};
+
+export { KUTAHYA_MERKEZ_TRACK };
+
+export const TRACKS: TrackDefinition[] = [ASLANAPA_TRACK, KUTAHYA_MERKEZ_TRACK];
+
+export function getTrackById(id: TrackId): TrackDefinition {
+  return id === 'kutahya' ? KUTAHYA_MERKEZ_TRACK : ASLANAPA_TRACK;
+}
+
+export function getZoneForT(t: number, zones: ZoneInfo[] = CIRCUIT_ZONES): ZoneInfo {
   const norm = ((t % 1) + 1) % 1;
-  for (const zone of CIRCUIT_ZONES) {
+  for (const zone of zones) {
     if (norm >= zone.tStart && norm < zone.tEnd) {
       return zone;
     }
   }
-  return CIRCUIT_ZONES[0];
+  return zones[0];
 }

@@ -1,13 +1,16 @@
-import { Car, CloudRain, CloudSun, Compass, Flag, Globe, Snowflake, Timer, Trophy } from 'lucide-react';
+import { Car, CloudRain, CloudSun, Compass, Flag, Globe, MapPin, Snowflake, Timer, Trophy } from 'lucide-react';
 import { GameMode, WEATHER_LABELS, WeatherMode } from '../game/config/constants';
+import { TrackDefinition } from '../game/config/kutahyaGeoData';
 import { VehicleSpec } from '../game/config/vehicles';
 import { InstallAppButton } from './InstallAppButton';
 
 interface TitleOverlayProps {
+  track: TrackDefinition;
   selectedVehicle: VehicleSpec;
   selectedPaintHex: string;
   weather: WeatherMode;
   onStartMode: (mode: GameMode) => void;
+  onCycleTrack: () => void;
   onCycleWeather: () => void;
   onOpenGarage: () => void;
   onOpenLeaderboard: () => void;
@@ -15,10 +18,12 @@ interface TitleOverlayProps {
 }
 
 export function TitleOverlay({
+  track,
   selectedVehicle,
   selectedPaintHex,
   weather,
   onStartMode,
+  onCycleTrack,
   onCycleWeather,
   onOpenGarage,
   onOpenLeaderboard,
@@ -62,34 +67,50 @@ export function TitleOverlay({
               <rect x="15" y="37" width="26" height="4" fill="#f59e0b" />
             </svg>
             <div>
-              <div className="text-xs [@media(max-height:540px)]:text-[10px] font-mono-telemetry text-amber-400 tracking-widest font-semibold">
-                39.2160° N · 29.8700° E · 1000m
+              <div
+                data-testid="title-track-coords"
+                className="text-xs [@media(max-height:540px)]:text-[10px] font-mono-telemetry text-amber-400 tracking-widest font-semibold"
+              >
+                {track.coordLabel}
               </div>
               <div className="text-xs text-slate-300 mt-0.5 [@media(max-height:540px)]:hidden">
-                Kütahya Province, Türkiye · 5.5 km Highland Circuit
+                {track.locationLine}
               </div>
             </div>
           </div>
 
           <h1 className="font-display font-bold text-4xl sm:text-5xl [@media(max-height:540px)]:text-2xl [@media(max-height:540px)]:leading-tight tracking-tight leading-[0.98] text-white telemetry-stroke [text-wrap:balance]">
             KÜTAHYA RALLY
-            <span className="block text-amber-400 mt-1 [@media(max-height:540px)]:inline [@media(max-height:540px)]:ml-1.5 [@media(max-height:540px)]:mt-0">
-              ASLANAPA GP
+            <span
+              data-testid="title-track-name"
+              className="block text-amber-400 mt-1 [@media(max-height:540px)]:inline [@media(max-height:540px)]:ml-1.5 [@media(max-height:540px)]:mt-0"
+            >
+              {track.name}
             </span>
           </h1>
         </div>
 
-        {/* Active Vehicle & Weather Summary Line */}
-        <div className="text-sm [@media(max-height:540px)]:text-xs text-slate-200 flex flex-wrap items-center gap-2.5 [@media(max-height:540px)]:gap-1.5">
+        {/* Active Vehicle, Map Switcher & Weather Summary Line (compact single-row fit on 800x360 phones) */}
+        <div className="text-sm [@media(max-height:540px)]:text-xs text-slate-200 flex flex-wrap items-center gap-2 [@media(max-height:540px)]:gap-1.5">
           <span
             className="w-3.5 h-3.5 [@media(max-height:540px)]:w-3 [@media(max-height:540px)]:h-3 rounded-sm border border-white/30 shrink-0"
             style={{ backgroundColor: selectedPaintHex }}
           />
           <span className="font-display font-semibold text-white">{selectedVehicle.name}</span>
-          <span className="text-slate-500" aria-hidden="true">·</span>
-          <span className="font-mono-telemetry text-xs [@media(max-height:540px)]:text-[11px] text-slate-300">
+          <span className="text-slate-500 [@media(max-height:540px)]:hidden" aria-hidden="true">·</span>
+          <span className="font-mono-telemetry text-xs text-slate-300 [@media(max-height:540px)]:hidden">
             TR {selectedVehicle.plate}
           </span>
+          <button
+            type="button"
+            data-testid="title-track-btn"
+            onClick={onCycleTrack}
+            title="Harita Değiştir (Aslanapa GP ⇄ Kütahya Merkez GP)"
+            className="pointer-events-auto inline-flex items-center gap-1.5 px-2.5 py-1 [@media(max-height:540px)]:px-2 [@media(max-height:540px)]:py-0.5 rounded-md bg-[#0f172a]/92 hover:bg-slate-800 border border-cyan-400/45 text-xs [@media(max-height:540px)]:text-[11px] font-semibold text-cyan-200 transition-colors cursor-pointer"
+          >
+            <MapPin className="w-3.5 h-3.5 text-cyan-300 shrink-0" />
+            {track.shortName}
+          </button>
           <button
             type="button"
             data-testid="title-weather-btn"

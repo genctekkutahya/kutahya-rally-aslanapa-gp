@@ -48,3 +48,25 @@ test('formatLapTimeMs formats millisecond race times accurately', () => {
   assert.equal(formatLapTimeMs(88420), '01:28.42');
   assert.equal(formatLapTimeMs(268910), '04:28.91');
 });
+
+test('LocalLeaderboardRepository separates Kütahya Merkez GP and Aslanapa GP track records', async () => {
+  const repo = new LocalLeaderboardRepository(new MemoryStorage());
+  const kutahyaRace = await repo.getTopScores('race', 5, 'kutahya');
+  assert.ok(kutahyaRace.length >= 3, 'Expected seeded Kütahya Merkez GP race scores');
+  assert.ok(kutahyaRace.every((e) => e.trackId === 'kutahya'));
+
+  await repo.submitScore({
+    playerName: 'Hisar Pilot 43',
+    vehicleId: 'bmw-m3-comp',
+    vehicleName: 'BMW M3 COMPETITION',
+    mode: 'timetrial',
+    trackId: 'kutahya',
+    bestLapMs: 84200,
+    totalTimeMs: 84200,
+  });
+
+  const kutahyaTT = await repo.getTopScores('timetrial', 5, 'kutahya');
+  assert.equal(kutahyaTT[0].playerName, 'Hisar Pilot 43');
+  const aslanapaTT = await repo.getTopScores('timetrial', 5, 'aslanapa');
+  assert.notEqual(aslanapaTT[0].playerName, 'Hisar Pilot 43');
+});

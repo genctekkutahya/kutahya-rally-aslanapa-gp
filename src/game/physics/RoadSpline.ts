@@ -41,14 +41,20 @@ export class RoadSpline {
   public readonly totalLength: number;
   public readonly sampleCount: number;
   private readonly controlPoints: RoadControlPoint[];
+  private readonly townFlatten: { x: number; z: number; innerRadius: number; outerRadius: number };
 
   // Spatial hash grid for ultra-fast O(1) terrain blending and nearest-road queries
   private readonly cellSize = 60;
   private readonly spatialGrid = new Map<string, number[]>();
 
-  constructor(controlPoints: RoadControlPoint[] = CIRCUIT_CONTROL_POINTS, sampleCount = 720) {
+  constructor(
+    controlPoints: RoadControlPoint[] = CIRCUIT_CONTROL_POINTS,
+    sampleCount = 720,
+    townFlatten = { x: 0, z: -55, innerRadius: 125, outerRadius: 260 }
+  ) {
     this.controlPoints = controlPoints;
     this.sampleCount = sampleCount;
+    this.townFlatten = townFlatten;
 
     const vecPoints = controlPoints.map((p) => new THREE.Vector3(p.x, p.y, p.z));
     this.curve = new THREE.CatmullRomCurve3(vecPoints, true, 'catmullrom', 0.45);
@@ -243,11 +249,12 @@ export class RoadSpline {
       Math.cos((x + z) * 0.0013) * 10 +
       4;
 
-    // Smoothly flatten the Aslanapa District Center valley around (0, -50) so town buildings sit flush
-    const townDist = Math.hypot(x, z + 55);
+    // Smoothly flatten the town / city center valley so start-area buildings & plazas sit flush
+    const townDist = Math.hypot(x - this.townFlatten.x, z - this.townFlatten.z);
     let townFlattened = rawHill;
-    if (townDist < 260) {
-      const tu = THREE.MathUtils.clamp((townDist - 125) / 135, 0, 1);
+    if (townDist < this.townFlatten.outerRadius) {
+      const span = Math.max(1, this.townFlatten.outerRadius - this.townFlatten.innerRadius);
+      const tu = THREE.MathUtils.clamp((townDist - this.townFlatten.innerRadius) / span, 0, 1);
       const tSmooth = tu * tu * (3 - 2 * tu);
       townFlattened = THREE.MathUtils.lerp(-0.45, rawHill, tSmooth);
     }

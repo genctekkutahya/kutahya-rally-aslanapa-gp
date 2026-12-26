@@ -13,12 +13,13 @@ import {
   STORAGE_KEYS,
   TelemetrySnapshot,
   TimeOfDay,
+  TrackId,
   WeatherMode,
   WORLD_BASE_ELEVATION_M,
   WORLD_ORIGIN_LAT,
   WORLD_ORIGIN_LON,
 } from './game/config/constants';
-import { CIRCUIT_ZONES } from './game/config/kutahyaGeoData';
+import { CIRCUIT_ZONES, getTrackById } from './game/config/kutahyaGeoData';
 import { getVehicleById, VEHICLES } from './game/config/vehicles';
 import { DriverInteractionToast, GameEngine } from './game/core/GameEngine';
 import { TouchInputState } from './game/core/InputManager';
@@ -95,9 +96,20 @@ function loadSavedWeather(): WeatherMode {
   return 'clear';
 }
 
+function loadSavedTrackId(): TrackId {
+  try {
+    const raw = window.localStorage.getItem(STORAGE_KEYS.SELECTED_TRACK);
+    if (raw === 'aslanapa' || raw === 'kutahya') return raw;
+  } catch {
+    // ignore
+  }
+  return 'aslanapa';
+}
+
 const INITIAL_TELEMETRY: TelemetrySnapshot = {
   phase: 'title',
   mode: 'race',
+  trackId: 'aslanapa',
   speedKmh: 0,
   rpm: 950,
   maxRpm: 8000,
@@ -145,6 +157,7 @@ export default function App() {
   const [telemetry, setTelemetry] = useState<TelemetrySnapshot>(INITIAL_TELEMETRY);
   const [selectedVehicleId, setSelectedVehicleId] = useState<string>(loadSavedVehicleId);
   const [selectedPaints, setSelectedPaints] = useState<Record<string, string>>(loadSavedPaints);
+  const [selectedTrackId, setSelectedTrackId] = useState<TrackId>(loadSavedTrackId);
   const [timeOfDay, setTimeOfDay] = useState<TimeOfDay>(loadSavedTimeOfDay);
   const [weather, setWeather] = useState<WeatherMode>(loadSavedWeather);
   const [mapSettings, setMapSettings] = useState<MapSettings>(loadSavedMapSettings);
@@ -211,6 +224,14 @@ export default function App() {
     if (requestedWeather === 'clear' || requestedWeather === 'rain' || requestedWeather === 'snow') {
       setWeather(initWeather);
     }
+    const requestedTrack = params.get('track');
+    const initTrack: TrackId =
+      requestedTrack === 'aslanapa' || requestedTrack === 'kutahya'
+        ? requestedTrack
+        : loadSavedTrackId();
+    if (requestedTrack === 'aslanapa' || requestedTrack === 'kutahya') {
+      setSelectedTrackId(initTrack);
+    }
     const initSettings = loadSavedMapSettings();
 
     const engine = new GameEngine(
@@ -220,6 +241,7 @@ export default function App() {
       initTod,
       initWeather,
       initSettings,
+      initTrack,
       {
         onTelemetry: (snap) => {
           setTelemetry(snap);
@@ -402,6 +424,25 @@ export default function App() {
     engineRef.current?.applyMapSettings(next);
   }, []);
 
+  const handleSelectTrack = useCallback((nextTrack: TrackId) => {
+    setSelectedTrackId(nextTrack);
+    try {
+      window.localStorage.setItem(STORAGE_KEYS.SELECTED_TRACK, nextTrack);
+    } catch {
+      // ignore
+    }
+    engineRef.current?.selectTrack(nextTrack);
+    if (engineRef.current) {
+      setLandmarkPois(engineRef.current.getLandmarkPois());
+      setTileVersion((v) => v + 1);
+    }
+  }, []);
+
+  const handleCycleTrack = useCallback(() => {
+    const nextTrack: TrackId = selectedTrackId === 'aslanapa' ? 'kutahya' : 'aslanapa';
+    handleSelectTrack(nextTrack);
+  }, [selectedTrackId, handleSelectTrack]);
+
   const handleTouchControl = useCallback(
     <K extends keyof TouchInputState>(key: K, pressed: boolean) => {
       engineRef.current?.setTouchControl(key, pressed);
@@ -410,6 +451,7 @@ export default function App() {
   );
 
   const selectedVehicle = useMemo(() => getVehicleById(selectedVehicleId), [selectedVehicleId]);
+  const selectedTrack = useMemo(() => getTrackById(selectedTrackId), [selectedTrackId]);
 
   const showTouchControls =
     (telemetry.phase === 'playing' || telemetry.phase === 'countdown') &&
@@ -433,10 +475,12 @@ export default function App() {
       {/* Title Screen Live 3D Showcase Overlay */}
       {telemetry.phase === 'title' && openModal === 'none' && (
         <TitleOverlay
+          track={selectedTrack}
           selectedVehicle={selectedVehicle}
           selectedPaintHex={selectedPaints[selectedVehicle.id] || selectedVehicle.primaryColor}
           weather={weather}
           onStartMode={handleStartMode}
+          onCycleTrack={handleCycleTrack}
           onCycleWeather={handleCycleWeather}
           onOpenGarage={() => setOpenModal('garage')}
           onOpenLeaderboard={() => setOpenModal('leaderboard')}
@@ -478,6 +522,7 @@ export default function App() {
       {telemetry.phase === 'paused' && openModal === 'none' && (
         <PauseModal
           mode={telemetry.mode}
+          trackId={telemetry.trackId}
           canFinishTimeTrial={telemetry.mode === 'timetrial' && telemetry.bestLapMs !== null}
           onResume={() => engineRef.current?.setPaused(false)}
           onFinishTimeTrial={() => engineRef.current?.finishTimeTrialSession()}
@@ -518,8 +563,10 @@ export default function App() {
       {openModal === 'settings' && (
         <SettingsModal
           settings={mapSettings}
+          trackId={selectedTrackId}
           timeOfDay={timeOfDay}
           weather={weather}
+          onSelectTrack={handleSelectTrack}
           onSaveSettings={handleSaveMapSettings}
           onChangeTimeOfDay={handleChangeTimeOfDay}
           onChangeWeather={handleChangeWeather}
@@ -531,6 +578,7 @@ export default function App() {
       {openModal === 'leaderboard' && (
         <LeaderboardModal
           initialMode={telemetry.mode === 'timetrial' ? 'timetrial' : 'race'}
+          initialTrackId={selectedTrackId}
           onClose={() => setOpenModal('none')}
         />
       )}

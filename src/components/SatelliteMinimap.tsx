@@ -14,9 +14,10 @@ interface SatelliteMinimapProps {
   gpsLat: number;
   gpsLon: number;
   elevationM: number;
+  minimapTitle?: string;
 }
 
-const WORLD_SPAN = 2200; // Covers [-1100m..+1100m] around Aslanapa cleanly
+const WORLD_SPAN = 2200; // Covers [-1100m..+1100m] around active city/town origin cleanly
 
 export function SatelliteMinimap({
   spline,
@@ -27,6 +28,7 @@ export function SatelliteMinimap({
   gpsLat,
   gpsLon,
   elevationM,
+  minimapTitle = 'ASLANAPA · KÜTAHYA',
 }: SatelliteMinimapProps) {
   const bgCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const fgCanvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -97,7 +99,7 @@ export function SatelliteMinimap({
     ctx.lineWidth = 1;
     ctx.strokeRect(sp.mx - 4, sp.my - 2.5, 8, 5);
 
-    // 6 Aslanapa Landmark POI dots & compact non-overlapping labels
+    // Landmark POI dots & compact non-overlapping labels (Aslanapa & Kütahya Merkez)
     const labelOffsets: Record<string, { dx: number; dy: number; align: CanvasTextAlign }> = {
       'pinar-giyim': { dx: 7, dy: 4, align: 'left' },
       'aslanapa-ilkokulu': { dx: -7, dy: 3, align: 'right' },
@@ -105,6 +107,12 @@ export function SatelliteMinimap({
       'aslanapa-anadolu-lisesi': { dx: -7, dy: 2, align: 'right' },
       'esenler-insaat': { dx: 4, dy: -6, align: 'center' },
       'okumuslar-petrol': { dx: -7, dy: 3, align: 'right' },
+      'cinili-vazo': { dx: 7, dy: 4, align: 'left' },
+      'kutahya-lisesi': { dx: -7, dy: -3, align: 'right' },
+      'ciniciler-carsisi': { dx: 0, dy: 11, align: 'center' },
+      'dpu-kampus': { dx: 0, dy: 12, align: 'center' },
+      'otogar-petrol': { dx: 0, dy: 11, align: 'center' },
+      'kutahya-kalesi': { dx: 7, dy: 3, align: 'left' },
     };
 
     ctx.font = 'bold 8px "Plus Jakarta Sans", sans-serif';
@@ -115,7 +123,9 @@ export function SatelliteMinimap({
           ? '#ef4444'
           : poi.category === 'school'
             ? '#38bdf8'
-            : '#f59e0b';
+            : poi.category === 'monument'
+              ? '#2dd4bf'
+              : '#f59e0b';
 
       ctx.beginPath();
       ctx.arc(mx, my, 3.1, 0, Math.PI * 2);
@@ -207,8 +217,11 @@ export function SatelliteMinimap({
           height={mapSize}
           className="absolute inset-0 block w-full h-full"
         />
-        <div className="absolute top-1.5 left-2 text-[10px] font-display font-semibold tracking-wider text-slate-200/90 telemetry-stroke">
-          ASLANAPA · KÜTAHYA
+        <div
+          data-testid="minimap-title"
+          className="absolute top-1.5 left-2 text-[10px] font-display font-semibold tracking-wider text-slate-200/90 telemetry-stroke"
+        >
+          {minimapTitle}
         </div>
       </div>
 

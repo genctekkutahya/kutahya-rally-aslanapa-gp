@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { WeatherMode } from '../config/constants';
-import { ASLANAPA_LANDMARKS } from '../config/kutahyaGeoData';
+import { ASLANAPA_TRACK, TrackDefinition } from '../config/kutahyaGeoData';
 import { RoadSpline } from '../physics/RoadSpline';
 
 export interface CheckpointGate {
@@ -379,7 +379,11 @@ function createRumbleCurbTexture(maxAnisotropy: number): THREE.CanvasTexture {
   return tex;
 }
 
-function createStartBannerTexture(maxAnisotropy: number): THREE.CanvasTexture {
+function createStartBannerTexture(
+  maxAnisotropy: number,
+  title: string,
+  subtitle: string
+): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 1024;
   c.height = 192;
@@ -402,14 +406,14 @@ function createStartBannerTexture(maxAnisotropy: number): THREE.CanvasTexture {
   ctx.fillRect(144, 178, 736, 14);
 
   ctx.fillStyle = '#ffffff';
-  ctx.font = 'bold 54px "Chakra Petch", sans-serif';
+  ctx.font = title.length > 29 ? 'bold 42px "Chakra Petch", sans-serif' : 'bold 54px "Chakra Petch", sans-serif';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.fillText('KÜTAHYA RALLY · ASLANAPA GP', 512, 80);
+  ctx.fillText(title, 512, 80, 700);
 
   ctx.fillStyle = '#fbbf24';
-  ctx.font = '600 26px "Plus Jakarta Sans", sans-serif';
-  ctx.fillText('BAŞLANGIÇ / BİTİŞ  •  ASLANAPA İLÇE MERKEZİ  •  1000m', 512, 138);
+  ctx.font = '600 24px "Plus Jakarta Sans", sans-serif';
+  ctx.fillText(subtitle, 512, 138, 700);
 
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -475,9 +479,16 @@ function createWBeamGuardrailGeometry(length: number): THREE.BufferGeometry {
  * Aslanapa town curbs/sidewalks, apex rumble curbs, Turkish roadside delineator posts (yol kenar dikmeleri),
  * ribbed galvanized guardrails (otokorkuluk), Start/Finish gantry, and translucent racing checkpoints.
  */
-export function buildRoadNetwork(spline: RoadSpline, maxAnisotropy: number): BuiltRoadNetwork {
+export function buildRoadNetwork(
+  spline: RoadSpline,
+  maxAnisotropy: number,
+  track: TrackDefinition = ASLANAPA_TRACK
+): BuiltRoadNetwork {
   const group = new THREE.Group();
   group.name = 'KutahyaRoadNetwork';
+
+  const isInSidewalkRange = (t: number): boolean =>
+    track.townSidewalkRanges.some(([start, end]) => t >= start && t <= end);
 
   const geometries: THREE.BufferGeometry[] = [];
   const materials: THREE.Material[] = [];
@@ -492,7 +503,7 @@ export function buildRoadNetwork(spline: RoadSpline, maxAnisotropy: number): Bui
     createFeatheredShoulderTextures(maxAnisotropy);
   const townCurbTex = createTownCurbTexture(maxAnisotropy);
   const curbTex = createRumbleCurbTexture(maxAnisotropy);
-  const bannerTex = createStartBannerTexture(maxAnisotropy);
+  const bannerTex = createStartBannerTexture(maxAnisotropy, track.gantryTitle, track.gantrySubtitle);
   const crosswalkTex = createCrosswalkTexture(maxAnisotropy);
   textures.push(
     asphaltAlbedo,
@@ -592,8 +603,8 @@ export function buildRoadNetwork(spline: RoadSpline, maxAnisotropy: number): Bui
       shoulderIdx.push(sb + 2, sb + 3, sb + 6, sb + 3, sb + 7, sb + 6);
     }
 
-    // Raised concrete town sidewalks & kerbs through Aslanapa District Center
-    if (i < N && (s.t < 0.072 || s.t > 0.968)) {
+    // Raised concrete town sidewalks & kerbs through urban center stretches
+    if (i < N && isInSidewalkRange(s.t)) {
       const sNext = samples[(i + 1) % N];
       const swW = 2.0;
       const segLen = s.position.distanceTo(sNext.position);
@@ -964,8 +975,8 @@ export function buildRoadNetwork(spline: RoadSpline, maxAnisotropy: number): Bui
 
   for (let i = 0; i < N; i += 4) {
     const s = samples[i];
-    // Skip built-up Aslanapa town center sidewalks
-    if (s.t < 0.075 || s.t > 0.965) continue;
+    // Skip built-up urban center sidewalks
+    if (isInSidewalkRange(s.t)) continue;
 
     const sides: { sign: -1 | 1; hasRail: boolean }[] = [
       { sign: -1, hasRail: s.hasGuardrailLeft },
@@ -1030,8 +1041,8 @@ export function buildRoadNetwork(spline: RoadSpline, maxAnisotropy: number): Bui
     group.add(whiteInst);
   }
 
-  // --- 3. Crosswalks & School Zone Zebra Markings in Aslanapa Center ---
-  const schoolCrosswalkTs = ASLANAPA_LANDMARKS.filter((lm) => lm.hasSchoolCrosswalk).map((lm) => lm.t);
+  // --- 3. Crosswalks & School Zone Zebra Markings ---
+  const schoolCrosswalkTs = track.landmarks.filter((lm) => lm.hasSchoolCrosswalk).map((lm) => lm.t);
   const crosswalkTs = [0.008, 0.992, ...schoolCrosswalkTs];
   const cwGeo = new THREE.PlaneGeometry(15.2, 3.8);
   cwGeo.rotateX(-Math.PI / 2);
@@ -1173,8 +1184,8 @@ export function buildRoadNetwork(spline: RoadSpline, maxAnisotropy: number): Bui
     });
   }
 
-  // --- 6. D-240 KGM Electronic Speed Radar Camera Pole & Xenon Strobe Unit (t = 0.472) ---
-  const radarTrapT = 0.472;
+  // --- 6. Highway KGM Electronic Speed Radar Camera Pole & Xenon Strobe Unit ---
+  const radarTrapT = track.radarTrapT;
   const radarPose = spline.getInterpolatedPose(radarTrapT);
   const radarGroup = new THREE.Group();
   const rOff = radarPose.width * 0.5 + 2.4;

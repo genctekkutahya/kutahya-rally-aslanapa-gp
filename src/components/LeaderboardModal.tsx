@@ -1,5 +1,7 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { Trophy, X } from 'lucide-react';
+import { TrackId } from '../game/config/constants';
+import { getTrackById, TRACKS } from '../game/config/kutahyaGeoData';
 import {
   formatLapTimeMs,
   LeaderboardEntry,
@@ -8,11 +10,17 @@ import {
 
 interface LeaderboardModalProps {
   initialMode?: 'race' | 'timetrial';
+  initialTrackId?: TrackId;
   onClose: () => void;
 }
 
-export function LeaderboardModal({ initialMode = 'race', onClose }: LeaderboardModalProps) {
+export function LeaderboardModal({
+  initialMode = 'race',
+  initialTrackId = 'aslanapa',
+  onClose,
+}: LeaderboardModalProps) {
   const [tab, setTab] = useState<'race' | 'timetrial'>(initialMode);
+  const [selectedTrack, setSelectedTrack] = useState<TrackId>(initialTrackId);
   const [entries, setEntries] = useState<LeaderboardEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
@@ -36,7 +44,7 @@ export function LeaderboardModal({ initialMode = 'race', onClose }: LeaderboardM
   useEffect(() => {
     let active = true;
     setLoading(true);
-    leaderboardService.getTopScores(tab, 10).then((rows) => {
+    leaderboardService.getTopScores(tab, 10, selectedTrack).then((rows) => {
       if (active) {
         setEntries(rows);
         setLoading(false);
@@ -45,7 +53,9 @@ export function LeaderboardModal({ initialMode = 'race', onClose }: LeaderboardM
     return () => {
       active = false;
     };
-  }, [tab]);
+  }, [tab, selectedTrack]);
+
+  const activeTrack = getTrackById(selectedTrack);
 
   return (
     <dialog
@@ -71,7 +81,7 @@ export function LeaderboardModal({ initialMode = 'race', onClose }: LeaderboardM
             <Trophy className="w-5 h-5 text-amber-400" />
             <div>
               <h1 id={titleId} className="font-display font-bold text-xl tracking-wide text-white">
-                ASLANAPA GP LEADERBOARD
+                {activeTrack.name} LEADERBOARD
               </h1>
               <p className="text-xs text-slate-400">
                 Top Kütahya circuit times · Local storage active (Supabase drop-in ready)
@@ -89,30 +99,49 @@ export function LeaderboardModal({ initialMode = 'race', onClose }: LeaderboardM
           </button>
         </div>
 
-        {/* Mode Tabs */}
-        <div className="px-6 pt-4 pb-2 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => setTab('race')}
-            className={`px-4 py-2 rounded-lg text-xs font-display font-bold tracking-wider transition-colors cursor-pointer ${
-              tab === 'race'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            CIRCUIT RACE (3 LAPS)
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab('timetrial')}
-            className={`px-4 py-2 rounded-lg text-xs font-display font-bold tracking-wider transition-colors cursor-pointer ${
-              tab === 'timetrial'
-                ? 'bg-amber-500 text-slate-950'
-                : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
-            }`}
-          >
-            TIME TRIAL (BEST LAP)
-          </button>
+        {/* Track & Mode Tabs */}
+        <div className="px-6 pt-4 pb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setTab('race')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-display font-bold tracking-wider transition-colors cursor-pointer ${
+                tab === 'race'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+              }`}
+            >
+              CIRCUIT RACE (3 LAPS)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab('timetrial')}
+              className={`px-3.5 py-2 rounded-lg text-xs font-display font-bold tracking-wider transition-colors cursor-pointer ${
+                tab === 'timetrial'
+                  ? 'bg-amber-500 text-slate-950'
+                  : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+              }`}
+            >
+              TIME TRIAL (BEST LAP)
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {TRACKS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setSelectedTrack(t.id)}
+                className={`px-3 py-1.5 rounded-lg text-[11px] font-display font-bold tracking-wider transition-colors cursor-pointer ${
+                  selectedTrack === t.id
+                    ? 'bg-cyan-400 text-slate-950'
+                    : 'bg-slate-800/80 text-slate-300 hover:bg-slate-700'
+                }`}
+              >
+                {t.shortName}
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* Standings Table */}

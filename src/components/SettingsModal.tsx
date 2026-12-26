@@ -1,13 +1,15 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Globe, X } from 'lucide-react';
+import { Globe, MapPin, X } from 'lucide-react';
 import {
   MapSettings,
   SatelliteProvider,
   TimeOfDay,
   TIME_OF_DAY_LABELS,
+  TrackId,
   WEATHER_LABELS,
   WeatherMode,
 } from '../game/config/constants';
+import { getTrackById, TRACKS } from '../game/config/kutahyaGeoData';
 
 const SHORT_TOD_LABELS: Record<TimeOfDay, string> = {
   noon: 'Noon',
@@ -23,8 +25,10 @@ const SHORT_WEATHER_LABELS: Record<WeatherMode, string> = {
 
 interface SettingsModalProps {
   settings: MapSettings;
+  trackId: TrackId;
   timeOfDay: TimeOfDay;
   weather: WeatherMode;
+  onSelectTrack: (trackId: TrackId) => void;
   onSaveSettings: (next: MapSettings) => void;
   onChangeTimeOfDay: (tod: TimeOfDay) => void;
   onChangeWeather: (weather: WeatherMode) => void;
@@ -56,13 +60,16 @@ const PROVIDERS: { id: SatelliteProvider; label: string; desc: string }[] = [
 
 export function SettingsModal({
   settings,
+  trackId,
   timeOfDay,
   weather,
+  onSelectTrack,
   onSaveSettings,
   onChangeTimeOfDay,
   onChangeWeather,
   onClose,
 }: SettingsModalProps) {
+  const activeTrack = getTrackById(trackId);
   const [draft, setDraft] = useState<MapSettings>(settings);
   const dialogRef = useRef<HTMLDialogElement | null>(null);
   const pressedOutsideRef = useRef(false);
@@ -114,7 +121,7 @@ export function SettingsModal({
                 MAP & SATELLITE SETTINGS
               </h1>
               <p className="text-xs text-slate-400">
-                Origin Anchor: Aslanapa District Center (39.2160° N, 29.8700° E · 1000m)
+                {activeTrack.settingsOriginLine}
               </p>
             </div>
           </div>
@@ -130,6 +137,45 @@ export function SettingsModal({
         </div>
 
         <div className="p-6 overflow-y-auto modal-scroll flex flex-col gap-6">
+          {/* Circuit / Map Selection */}
+          <div>
+            <h3 className="text-xs font-semibold tracking-wider text-slate-400 mb-3 flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-cyan-400" />
+              HARİTA / PİST SEÇİMİ (CIRCUIT MAP)
+            </h3>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              {TRACKS.map((t) => {
+                const active = t.id === trackId;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    data-testid={`select-track-${t.id}`}
+                    onClick={() => onSelectTrack(t.id)}
+                    className={`text-left px-4 py-3 rounded-lg border transition-colors cursor-pointer ${
+                      active
+                        ? 'bg-slate-800/95 border-cyan-400 shadow-lg'
+                        : 'bg-slate-900/75 border-white/10 hover:border-white/25'
+                    }`}
+                  >
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-display font-bold text-sm text-white">{t.name}</span>
+                      {active && (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-cyan-400 text-slate-950">
+                          AKTİF
+                        </span>
+                      )}
+                    </div>
+                    <div className="text-[11px] font-mono-telemetry text-amber-300 mt-1">
+                      {t.coordLabel}
+                    </div>
+                    <div className="text-xs text-slate-400 mt-1 leading-snug">{t.locationLine}</div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
           {/* Satellite Imagery Provider */}
           <div>
             <h3 className="text-xs font-semibold tracking-wider text-slate-400 mb-3">

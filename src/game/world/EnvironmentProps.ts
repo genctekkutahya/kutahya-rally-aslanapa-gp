@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { TimeOfDay, WeatherMode } from '../config/constants';
+import { ASLANAPA_TRACK, TrackDefinition } from '../config/kutahyaGeoData';
 import { RoadSpline } from '../physics/RoadSpline';
 import { buildAslanapaLandmarks, PlacedLandmarkPOI } from './AslanapaLandmarks';
+import { buildKutahyaMerkezLandmarks } from './KutahyaMerkezLandmarks';
 import { ArchitecturalPBRLibrary, createArchitecturalPBRLibrary } from './ProceduralPBRMaterials';
 
 export interface BuiltEnvironment {
@@ -365,14 +367,81 @@ function createAnatolianBuilding(
 }
 
 /**
- * Builds the iconic stylized Aslanapa Town Mosque with stone plinth, textured stucco hall,
- * central lead dome, arched windows, and slender Anatolian minaret with balcony (şerefe) and spire.
+ * Builds a traditional Kütahya Germiyan timber-framed cantilevered Ottoman mansion (Germiyan Konağı)
+ * with cut-stone ground floor, overhanging upper bay (cumba), dark wood framing beams & kiremit roof.
+ */
+function createGermiyanMansion(
+  w: number,
+  d: number,
+  pbr: ArchitecturalPBRLibrary,
+  timberMat: THREE.Material,
+  geometries: THREE.BufferGeometry[]
+): THREE.Group {
+  const m = new THREE.Group();
+
+  const groundGeo = new THREE.BoxGeometry(w, 3.4, d);
+  const upperGeo = new THREE.BoxGeometry(w + 1.4, 3.8, d + 1.4);
+  const roofH = 2.6;
+  const roofGeo = new THREE.ConeGeometry(Math.max(w + 1.8, d + 1.8) * 0.78, roofH, 4);
+  roofGeo.rotateY(Math.PI / 4);
+  roofGeo.scale((w + 1.8) / Math.max(w + 1.8, d + 1.8), 1, (d + 1.8) / Math.max(w + 1.8, d + 1.8));
+  const beamHGeo = new THREE.BoxGeometry(w + 1.55, 0.2, d + 1.55);
+  const beamVGeo = new THREE.BoxGeometry(0.18, 3.8, 0.18);
+  const winGeo = new THREE.BoxGeometry(1.15, 1.55, 0.14);
+
+  geometries.push(groundGeo, upperGeo, roofGeo, beamHGeo, beamVGeo, winGeo);
+
+  const ground = new THREE.Mesh(groundGeo, pbr.stonePlinthMat);
+  ground.position.y = 1.7;
+  ground.castShadow = true;
+  ground.receiveShadow = true;
+
+  const upper = new THREE.Mesh(upperGeo, pbr.stuccoCreamMat);
+  upper.position.y = 5.3;
+  upper.castShadow = true;
+  upper.receiveShadow = true;
+
+  const belt = new THREE.Mesh(beamHGeo, timberMat);
+  belt.position.y = 3.48;
+  const eave = new THREE.Mesh(beamHGeo, timberMat);
+  eave.position.y = 7.15;
+
+  const roof = new THREE.Mesh(roofGeo, pbr.terracottaRoofMat);
+  roof.position.y = 7.2 + roofH * 0.5;
+  roof.castShadow = true;
+
+  m.add(ground, upper, belt, eave, roof);
+
+  // Corner & bay dark timber framing posts + traditional Ottoman upper-floor windows
+  for (const sx of [-1, 1]) {
+    for (const sz of [-1, 1]) {
+      const post = new THREE.Mesh(beamVGeo, timberMat);
+      post.position.set(sx * ((w + 1.4) * 0.5), 5.3, sz * ((d + 1.4) * 0.5));
+      m.add(post);
+    }
+  }
+  const cols = Math.max(3, Math.floor(w / 2.6));
+  for (let c = 0; c < cols; c++) {
+    const wx = -w * 0.45 + (c / Math.max(1, cols - 1)) * (w * 0.9);
+    const wf = new THREE.Mesh(winGeo, pbr.windowGlassMat);
+    wf.position.set(wx, 5.4, (d + 1.4) * 0.5 + 0.04);
+    const wb = new THREE.Mesh(winGeo, pbr.windowGlassMat);
+    wb.position.set(wx, 5.4, -(d + 1.4) * 0.5 - 0.04);
+    m.add(wf, wb);
+  }
+
+  return m;
+}
+
+/**
+ * Builds the iconic stylized Anatolian Town Mosque (or Kütahya Ulu Camii with twin minarets).
  */
 function createAslanapaMosque(
   pbr: ArchitecturalPBRLibrary,
   domeMat: THREE.Material,
   goldMat: THREE.Material,
-  geometries: THREE.BufferGeometry[]
+  geometries: THREE.BufferGeometry[],
+  twinMinarets = false
 ): THREE.Group {
   const m = new THREE.Group();
 
@@ -450,15 +519,38 @@ function createAslanapaMosque(
   }
 
   m.add(shadow, base, hall, drum, dome, finial, mBase, mShaft, serefe, spire, mFinial);
+
+  if (twinMinarets) {
+    const mBase2 = new THREE.Mesh(minaretBaseGeo, pbr.stonePlinthMat);
+    mBase2.position.set(-8.2, 2.6, 6.2);
+    mBase2.castShadow = true;
+    const mShaft2 = new THREE.Mesh(minaretShaftGeo, pbr.stuccoCreamMat);
+    mShaft2.position.set(-8.2, 14.2, 6.2);
+    mShaft2.castShadow = true;
+    const serefe2 = new THREE.Mesh(serefeGeo, pbr.stonePlinthMat);
+    serefe2.position.set(-8.2, 19.6, 6.2);
+    const spire2 = new THREE.Mesh(spireGeo, domeMat);
+    spire2.position.set(-8.2, 26.0, 6.2);
+    spire2.castShadow = true;
+    const mFinial2 = new THREE.Mesh(finialGeo, goldMat);
+    mFinial2.position.set(-8.2, 29.2, 6.2);
+    m.add(mBase2, mShaft2, serefe2, spire2, mFinial2);
+  }
+
   return m;
 }
 
 /**
- * Builds all 3D Anatolian landmarks, Aslanapa town PBR architecture, mosque, waving Turkish flag,
- * bespoke Aslanapa businesses & MEB schools, streetlights, naturalistic multi-tier Karaçam pine
- * & Meşe oak forests, dry golden Anatolian grass tufts, scrub bushes, and limestone outcrops.
+ * Builds all 3D Anatolian landmarks, town/city PBR architecture, mosque, waving Turkish flag,
+ * bespoke track landmarks, streetlights, naturalistic multi-tier Karaçam pine & Meşe oak forests,
+ * dry golden Anatolian grass tufts, scrub bushes, and limestone outcrops.
  */
-export function buildEnvironmentProps(spline: RoadSpline, maxAnisotropy: number): BuiltEnvironment {
+export function buildEnvironmentProps(
+  spline: RoadSpline,
+  maxAnisotropy: number,
+  track: TrackDefinition = ASLANAPA_TRACK
+): BuiltEnvironment {
+  const isKutahya = track.id === 'kutahya';
   const group = new THREE.Group();
   group.name = 'KutahyaEnvironmentProps';
 
@@ -473,6 +565,7 @@ export function buildEnvironmentProps(spline: RoadSpline, maxAnisotropy: number)
   textures.push(flagTex);
 
   const trimMat = new THREE.MeshStandardMaterial({ color: 0x3b4452, roughness: 0.62, metalness: 0.22 });
+  const timberMat = new THREE.MeshStandardMaterial({ color: 0x3b2618, roughness: 0.84, metalness: 0.04 });
   const domeMat = new THREE.MeshStandardMaterial({ color: 0x627081, roughness: 0.36, metalness: 0.64 });
   const goldMat = new THREE.MeshStandardMaterial({ color: 0xe5b24c, roughness: 0.26, metalness: 0.88 });
   const streetLampBulbMat = new THREE.MeshStandardMaterial({
@@ -482,19 +575,33 @@ export function buildEnvironmentProps(spline: RoadSpline, maxAnisotropy: number)
     roughness: 0.2,
   });
 
-  materials.push(trimMat, domeMat, goldMat, streetLampBulbMat);
+  materials.push(trimMat, timberMat, domeMat, goldMat, streetLampBulbMat);
 
-  // --- 1. Aslanapa İlçe Merkezi Town Buildings & Iconic Mosque ---
-  const townBuildings: { x: number; z: number; w: number; h: number; d: number; rotY: number; ochre?: boolean }[] = [
-    { x: -24, z: -22, w: 14, h: 9.2, d: 11, rotY: 0.05 }, // Belediye binası
-    { x: -26, z: -56, w: 12, h: 7.4, d: 10, rotY: -0.02, ochre: true },
-    { x: -28, z: 22, w: 11, h: 6.8, d: 9.5, rotY: 0.12, ochre: true },
-    { x: 26, z: -18, w: 12, h: 7.2, d: 10, rotY: -0.06, ochre: true },
-    { x: 28, z: 28, w: 12.5, h: 7.5, d: 10, rotY: -0.1 },
-    { x: -46, z: -38, w: 11, h: 6.2, d: 9.5, rotY: 0.2, ochre: true },
-    { x: 48, z: -32, w: 12, h: 6.4, d: 10, rotY: -0.15 },
-    { x: 46, z: -98, w: 11, h: 6.5, d: 9.5, rotY: -0.08, ochre: true },
-  ];
+  // --- 1. District / City Center Buildings, Germiyan Konakları & Iconic Mosque ---
+  const townBuildings: { x: number; z: number; w: number; h: number; d: number; rotY: number; ochre?: boolean }[] = isKutahya
+    ? [
+        // Zafer Meydanı & Atatürk Bulvarı urban buildings (leaving x=+10..+42, z=-45..-8 open for Çinili Vazo plaza!)
+        { x: -28, z: -22, w: 18, h: 12.8, d: 12, rotY: 0.04 }, // Kütahya Valilik / Belediye
+        { x: -30, z: 26, w: 15, h: 11.2, d: 11, rotY: 0.08, ochre: true },
+        { x: -32, z: -76, w: 16, h: 13.5, d: 11, rotY: -0.02 },
+        { x: -54, z: -38, w: 14, h: 10.8, d: 10, rotY: 0.16, ochre: true },
+        { x: 30, z: 36, w: 15, h: 11.4, d: 11, rotY: -0.08, ochre: true },
+        { x: 52, z: -24, w: 15, h: 12.2, d: 12, rotY: -0.06 },
+        { x: 34, z: -88, w: 16, h: 13.2, d: 11, rotY: -0.1, ochre: true },
+        { x: 54, z: -124, w: 14, h: 11.5, d: 11, rotY: -0.22 },
+      ]
+    : [
+        { x: -24, z: -22, w: 14, h: 9.2, d: 11, rotY: 0.05 }, // Belediye binası
+        { x: -26, z: -56, w: 12, h: 7.4, d: 10, rotY: -0.02, ochre: true },
+        { x: -28, z: 22, w: 11, h: 6.8, d: 9.5, rotY: 0.12, ochre: true },
+        { x: 26, z: -18, w: 12, h: 7.2, d: 10, rotY: -0.06, ochre: true },
+        { x: 28, z: 28, w: 12.5, h: 7.5, d: 10, rotY: -0.1 },
+        { x: -46, z: -38, w: 11, h: 6.2, d: 9.5, rotY: 0.2, ochre: true },
+        { x: 48, z: -32, w: 12, h: 6.4, d: 10, rotY: -0.15 },
+        { x: 46, z: -98, w: 11, h: 6.5, d: 9.5, rotY: -0.08, ochre: true },
+      ];
+
+  const extraExclusions: { x: number; z: number; r: number }[] = [];
 
   for (const tb of townBuildings) {
     const b = createAnatolianBuilding(
@@ -510,19 +617,51 @@ export function buildEnvironmentProps(spline: RoadSpline, maxAnisotropy: number)
     b.position.set(tb.x, y - 0.15, tb.z);
     b.rotation.y = tb.rotY;
     group.add(b);
+    extraExclusions.push({ x: tb.x, z: tb.z, r: Math.max(tb.w, tb.d) * 0.8 + 4 });
   }
 
-  // Stylized Aslanapa Town Mosque — framed behind Aslanapa İlkokulu along the skyline!
-  const mosque = createAslanapaMosque(pbr, domeMat, goldMat, geometries);
-  const mosqueX = -38;
-  const mosqueZ = -168;
+  // Historic Cantilevered Germiyan Timber-Framed Mansions (Germiyan Konakları) along Kütahya Old Town!
+  if (isKutahya) {
+    const mansionTs = [0.872, 0.892, 0.914, 0.936, 0.956];
+    for (let mi = 0; mi < mansionTs.length; mi++) {
+      const mt = mansionTs[mi];
+      const pose = spline.getInterpolatedPose(mt);
+      for (const side of [-1, 1]) {
+        if (mi === 1 && side === -1) continue; // Reserved for Kütahya Ulu Camii
+        const off = pose.width * 0.5 + 15.5;
+        const mx = pose.position.x + pose.right.x * off * side;
+        const mz = pose.position.z + pose.right.z * off * side;
+        const proj = spline.projectPoint(mx, mz);
+        if (proj.distanceFromCenter < proj.roadWidth * 0.5 + 10) continue;
+        const my = spline.getTerrainHeightAt(mx, mz);
+        const mansion = createGermiyanMansion(10.5 + (mi % 2) * 1.8, 8.5, pbr, timberMat, geometries);
+        mansion.position.set(mx, my - 0.12, mz);
+        mansion.rotation.y = Math.atan2(-pose.right.x * side, -pose.right.z * side);
+        group.add(mansion);
+        extraExclusions.push({ x: mx, z: mz, r: 14 });
+      }
+    }
+  }
+
+  // Iconic Mosque: Aslanapa Town Mosque OR twin-minaret Kütahya Ulu Camii along Germiyan Sokağı
+  const mosque = createAslanapaMosque(pbr, domeMat, goldMat, geometries, isKutahya);
+  let mosqueX = -38;
+  let mosqueZ = -168;
+  if (isKutahya) {
+    const mPose = spline.getInterpolatedPose(0.892);
+    const mOff = mPose.width * 0.5 + 24.0;
+    mosqueX = mPose.position.x - mPose.right.x * mOff;
+    mosqueZ = mPose.position.z - mPose.right.z * mOff;
+    mosque.rotation.y = Math.atan2(mPose.right.x, mPose.right.z);
+  } else {
+    mosque.rotation.y = 0.28;
+  }
   mosque.position.set(mosqueX, spline.getTerrainHeightAt(mosqueX, mosqueZ) - 0.1, mosqueZ);
-  mosque.rotation.y = 0.28;
   group.add(mosque);
 
-  // --- 2. Tall Turkish Flag Pole at Aslanapa Square ---
-  const flagX = 15.5;
-  const flagZ = -16;
+  // --- 2. Tall Turkish Flag Pole at Town / Zafer Meydanı Square ---
+  const flagX = isKutahya ? -16.5 : 15.5;
+  const flagZ = isKutahya ? -14 : -16;
   const flagBaseY = spline.getTerrainHeightAt(flagX, flagZ);
   const flagGroup = new THREE.Group();
   flagGroup.position.set(flagX, flagBaseY, flagZ);
@@ -554,11 +693,13 @@ export function buildEnvironmentProps(spline: RoadSpline, maxAnisotropy: number)
   flagGroup.add(ped, fPole, flagCloth);
   group.add(flagGroup);
 
-  // --- 3. 6 Bespoke Aslanapa Local Business & MEB School Landmarks (with shared PBR materials) ---
-  const landmarks = buildAslanapaLandmarks(spline, maxAnisotropy, pbr);
+  // --- 3. 6 Bespoke Track Landmarks (Aslanapa OR Kütahya Merkez) ---
+  const landmarks = isKutahya
+    ? buildKutahyaMerkezLandmarks(spline, maxAnisotropy, pbr)
+    : buildAslanapaLandmarks(spline, maxAnisotropy, pbr);
   group.add(landmarks.group);
 
-  // --- 4. Streetlights along Aslanapa Center & D-240 ---
+  // --- 4. Streetlights along Center, Urban Boulevards & Divided Highway ---
   const lampPostGeo = new THREE.CylinderGeometry(0.08, 0.12, 7.6, 6);
   const lampArmGeo = new THREE.BoxGeometry(1.8, 0.12, 0.12);
   const lampHeadGeo = new THREE.BoxGeometry(0.65, 0.18, 0.35);
@@ -567,11 +708,17 @@ export function buildEnvironmentProps(spline: RoadSpline, maxAnisotropy: number)
   const lampPoleMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.72 });
   materials.push(lampPoleMat);
 
-  const lampRanges: { tStart: number; tEnd: number; step: number }[] = [
-    { tStart: 0.96, tEnd: 1.0, step: 0.012 },
-    { tStart: 0.0, tEnd: 0.11, step: 0.014 },
-    { tStart: 0.38, tEnd: 0.52, step: 0.022 },
-  ];
+  const lampRanges: { tStart: number; tEnd: number; step: number }[] = isKutahya
+    ? [
+        { tStart: 0.87, tEnd: 1.0, step: 0.014 },
+        { tStart: 0.0, tEnd: 0.18, step: 0.014 },
+        { tStart: 0.36, tEnd: 0.55, step: 0.02 },
+      ]
+    : [
+        { tStart: 0.96, tEnd: 1.0, step: 0.012 },
+        { tStart: 0.0, tEnd: 0.11, step: 0.014 },
+        { tStart: 0.38, tEnd: 0.52, step: 0.022 },
+      ];
 
   const lampPostMatrices: THREE.Matrix4[] = [];
   const lampArmMatrices: THREE.Matrix4[] = [];
@@ -670,7 +817,10 @@ export function buildEnvironmentProps(spline: RoadSpline, maxAnisotropy: number)
   const hayMatrices: THREE.Matrix4[] = [];
 
   const isClearOfLandmarks = (wx: number, wz: number, extraMargin = 0): boolean => {
-    if (Math.hypot(wx - mosqueX, wz - mosqueZ) < 22 + extraMargin) return false;
+    if (Math.hypot(wx - mosqueX, wz - mosqueZ) < 24 + extraMargin) return false;
+    for (const ex of extraExclusions) {
+      if (Math.hypot(wx - ex.x, wz - ex.z) < ex.r + extraMargin) return false;
+    }
     for (const poi of landmarks.pois) {
       if (Math.hypot(wx - poi.x, wz - poi.z) < poi.exclusionRadius + extraMargin) {
         return false;
@@ -682,9 +832,9 @@ export function buildEnvironmentProps(spline: RoadSpline, maxAnisotropy: number)
   const samples = spline.samples;
   for (let i = 0; i < samples.length; i += 2) {
     const s = samples[i];
-    const inTown = s.t < 0.088 || s.t > 0.955;
-    const inForest = s.t >= 0.54 && s.t <= 0.89;
-    const inWheatFields = s.t >= 0.14 && s.t <= 0.36;
+    const inTown = isKutahya ? s.t < 0.14 || s.t > 0.87 : s.t < 0.088 || s.t > 0.955;
+    const inForest = s.t >= 0.54 && s.t <= 0.86;
+    const inWheatFields = !isKutahya && s.t >= 0.14 && s.t <= 0.36;
 
     // 5A. Trees & Hay Bales
     const countPerSide = inTown ? 1 : inForest ? 3 : 2;

@@ -7,6 +7,7 @@ import {
   Flag,
   Fuel,
   GraduationCap,
+  Landmark,
   MapPin,
   Moon,
   Pause,
@@ -27,6 +28,7 @@ import {
   TIME_OF_DAY_LABELS,
   WEATHER_LABELS,
 } from '../game/config/constants';
+import { getTrackById } from '../game/config/kutahyaGeoData';
 import { DriverInteractionToast } from '../game/core/GameEngine';
 import { RoadSpline } from '../game/physics/RoadSpline';
 import { PlacedLandmarkPOI } from '../game/world/AslanapaLandmarks';
@@ -81,6 +83,7 @@ export function HUD({
   onPause,
   onFinishTimeTrial,
 }: HUDProps) {
+  const activeTrack = getTrackById(telemetry.trackId);
   const rpmRatio = Math.max(0, Math.min(1, telemetry.rpm / Math.max(1000, telemetry.maxRpm)));
   // Radial arc math for 220-degree tachometer sweep
   const radius = 58;
@@ -156,7 +159,7 @@ export function HUD({
               <div className="flex flex-col justify-center pr-2.5 border-r border-white/10">
                 <span className="text-[9px] sm:text-[10px] font-semibold tracking-wider text-emerald-400">FREE ROAM</span>
                 <div className="font-display font-bold text-sm sm:text-lg leading-tight text-white">
-                  Kütahya · Aslanapa
+                  {activeTrack.freeRoamTitle}
                 </div>
               </div>
             )}
@@ -230,7 +233,7 @@ export function HUD({
                 className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded bg-[#0b0e14]/92 border border-amber-400/75 text-[10px] sm:text-[11px] font-display font-bold tracking-wider text-amber-300 shadow-lg"
               >
                 <Trophy className="w-3.5 h-3.5 text-amber-400 shrink-0" />
-                ASLANAPA TRAKTÖR KUPASI
+                {telemetry.trackId === 'kutahya' ? 'KÜTAHYA TRAKTÖR KUPASI' : 'ASLANAPA TRAKTÖR KUPASI'}
               </div>
             )}
 
@@ -395,7 +398,7 @@ export function HUD({
               {telemetry.countdownValue > 0 ? telemetry.countdownValue : 'GO!'}
             </div>
             <div className="text-xs font-semibold tracking-widest text-slate-200 telemetry-stroke mt-1">
-              ASLANAPA İLÇE MERKEZİ · START GRID
+              {activeTrack.startGridLabel}
             </div>
           </div>
         )}
@@ -432,15 +435,15 @@ export function HUD({
                   }`}
                 >
                   {radarToast.isOverLimit
-                    ? 'D-240 RADAR FLAŞI · HIZ SINIRI AŞILDI!'
-                    : 'D-240 RADAR KONTROL · LİMİT DAHİLİNDE'}
+                    ? `${radarToast.highwayLabel ?? activeTrack.radarHighwayLabel} RADAR FLAŞI · HIZ SINIRI AŞILDI!`
+                    : `${radarToast.highwayLabel ?? activeTrack.radarHighwayLabel} RADAR KONTROL · LİMİT DAHİLİNDE`}
                 </span>
               </div>
               <div className="text-xs text-slate-200 font-mono-telemetry mt-0.5">
                 Ölçülen: <strong className="text-white text-sm">{radarToast.speedKmh} KM/H</strong>
                 <span className="text-slate-400 mx-1.5">·</span>
                 <span className="text-amber-300">
-                  D-240 Rekor: {radarToast.bestSpeedKmh} km/h
+                  {radarToast.highwayLabel ?? activeTrack.radarHighwayLabel} Rekor: {radarToast.bestSpeedKmh} km/h
                   {radarToast.isNewRecord ? ' ★ YENİ' : ''}
                 </span>
               </div>
@@ -474,7 +477,9 @@ export function HUD({
                 ? 'border-red-400/55'
                 : landmarkToast.category === 'school'
                   ? 'border-sky-400/55'
-                  : 'border-amber-400/55'
+                  : landmarkToast.category === 'monument'
+                    ? 'border-cyan-400/60'
+                    : 'border-amber-400/55'
             }`}
           >
             <div
@@ -483,13 +488,17 @@ export function HUD({
                   ? 'bg-red-500/20 text-red-400'
                   : landmarkToast.category === 'school'
                     ? 'bg-sky-500/20 text-sky-300'
-                    : 'bg-amber-500/20 text-amber-300'
+                    : landmarkToast.category === 'monument'
+                      ? 'bg-cyan-500/20 text-cyan-300'
+                      : 'bg-amber-500/20 text-amber-300'
               }`}
             >
               {landmarkToast.category === 'fuel' ? (
                 <Fuel className="w-4 h-4" />
               ) : landmarkToast.category === 'school' ? (
                 <GraduationCap className="w-4 h-4" />
+              ) : landmarkToast.category === 'monument' ? (
+                <Landmark className="w-4 h-4" />
               ) : (
                 <Building2 className="w-4 h-4" />
               )}
@@ -530,6 +539,7 @@ export function HUD({
             gpsLat={telemetry.gpsLat}
             gpsLon={telemetry.gpsLon}
             elevationM={telemetry.elevationM}
+            minimapTitle={activeTrack.minimapTitle}
           />
         </div>
 

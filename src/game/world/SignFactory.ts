@@ -1,9 +1,5 @@
 import * as THREE from 'three';
-import {
-  CHEVRON_CURVE_RANGES,
-  ROAD_SIGN_PLACEMENTS,
-  RoadSignPlacement,
-} from '../config/kutahyaGeoData';
+import { ASLANAPA_TRACK, RoadSignPlacement, TrackDefinition } from '../config/kutahyaGeoData';
 import { RoadSpline } from '../physics/RoadSpline';
 
 export interface BuiltSignSystem {
@@ -20,7 +16,9 @@ const KGM_RED = '#d61f26';
  */
 function createSignCanvasTexture(
   placement: RoadSignPlacement,
-  maxAnisotropy: number
+  maxAnisotropy: number,
+  gantryHighwayCode: string,
+  kmMarkerRouteCode: string
 ): { texture: THREE.CanvasTexture; width: number; height: number } {
   const c = document.createElement('canvas');
   let worldW = 2.4;
@@ -117,7 +115,7 @@ function createSignCanvasTexture(
           ctx.strokeRect(cx - 56, 160, 112, 46);
           ctx.fillStyle = '#ffffff';
           ctx.font = 'bold 28px "JetBrains Mono", monospace';
-          ctx.fillText('D-240', cx, 184);
+          ctx.fillText(gantryHighwayCode, cx, 184);
         }
       });
       break;
@@ -402,7 +400,7 @@ function createSignCanvasTexture(
       ctx.font = 'bold 28px "JetBrains Mono", monospace';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
-      ctx.fillText('43-51', 80, 32);
+      ctx.fillText(kmMarkerRouteCode, 80, 32);
 
       ctx.fillStyle = '#0f172a';
       ctx.font = 'bold 46px "JetBrains Mono", monospace';
@@ -462,7 +460,11 @@ function createChevronTexture(maxAnisotropy: number, pointRight: boolean): THREE
  * Populates the entire circuit with authentic Turkish KGM road signs, overhead
  * highway directional gantries, kilometer posts, and reflective corner chevrons.
  */
-export function buildTurkishRoadSigns(spline: RoadSpline, maxAnisotropy: number): BuiltSignSystem {
+export function buildTurkishRoadSigns(
+  spline: RoadSpline,
+  maxAnisotropy: number,
+  track: TrackDefinition = ASLANAPA_TRACK
+): BuiltSignSystem {
   const group = new THREE.Group();
   group.name = 'TurkishKGMSigns';
 
@@ -488,9 +490,14 @@ export function buildTurkishRoadSigns(spline: RoadSpline, maxAnisotropy: number)
   const gantryBeamGeo = new THREE.BoxGeometry(18.5, 0.42, 0.42);
   geometries.push(singlePoleGeo, gantryPillarGeo, gantryBeamGeo);
 
-  for (const placement of ROAD_SIGN_PLACEMENTS) {
+  for (const placement of track.signs) {
     const pose = spline.getInterpolatedPose(placement.t);
-    const { texture, width, height } = createSignCanvasTexture(placement, maxAnisotropy);
+    const { texture, width, height } = createSignCanvasTexture(
+      placement,
+      maxAnisotropy,
+      track.gantryHighwayCode,
+      track.kmMarkerRouteCode
+    );
     textures.push(texture);
 
     const isAlphaShape =
@@ -630,7 +637,7 @@ export function buildTurkishRoadSigns(spline: RoadSpline, maxAnisotropy: number)
   const chevPoleGeo = new THREE.CylinderGeometry(0.05, 0.05, 1.7, 6);
   geometries.push(chevBoardGeo, chevPoleGeo);
 
-  for (const range of CHEVRON_CURVE_RANGES) {
+  for (const range of track.chevrons) {
     const sideSign = range.outsideSide === 'right' ? 1 : -1;
     // If outside is left, curve bends right -> chevron points right!
     const faceMat = range.outsideSide === 'left' ? chevRightMat : chevLeftMat;

@@ -3,6 +3,7 @@ import {
   MapSettings,
   SATELLITE_GRID_RADIUS,
   SATELLITE_ZOOM,
+  TrackId,
   WORLD_ORIGIN_LAT,
   WORLD_ORIGIN_LON,
 } from '../config/constants';
@@ -38,7 +39,12 @@ function mulberry32(seed: number): () => number {
  * (patchwork wheat fields, ochre soil, olive/pine clusters, rural dirt tracks)
  * so terrain and minimap are ALWAYS richly textured even offline or if CORS blocks tiles.
  */
-export function createProceduralAnatolianTileCanvas(tx: number, ty: number, size = 256): HTMLCanvasElement {
+export function createProceduralAnatolianTileCanvas(
+  tx: number,
+  ty: number,
+  size = 256,
+  isUrbanCenter = false
+): HTMLCanvasElement {
   const canvas = document.createElement('canvas');
   canvas.width = size;
   canvas.height = size;
@@ -124,6 +130,38 @@ export function createProceduralAnatolianTileCanvas(tx: number, ty: number, size
     }
   }
 
+  // Subtle urban Kütahya boulevard grid & terracotta roof blocks on central city tiles
+  if (isUrbanCenter) {
+    ctx.fillStyle = 'rgba(138, 134, 126, 0.45)';
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.strokeStyle = 'rgba(72, 76, 84, 0.52)';
+    ctx.lineWidth = 3;
+    for (let g = 24; g < size; g += 36) {
+      ctx.beginPath();
+      ctx.moveTo(0, g + (rand() - 0.5) * 6);
+      ctx.lineTo(size, g + (rand() - 0.5) * 6);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(g + (rand() - 0.5) * 6, 0);
+      ctx.lineTo(g + (rand() - 0.5) * 6, size);
+      ctx.stroke();
+    }
+
+    const roofPalette = ['#a65032', '#b76242', '#90442a', '#c4b8a6', '#9da3aa'];
+    for (let b = 0; b < 85; b++) {
+      const bx = rand() * (size - 14);
+      const by = rand() * (size - 14);
+      const bw = 6 + rand() * 11;
+      const bh = 5 + rand() * 10;
+      ctx.fillStyle = roofPalette[Math.floor(rand() * roofPalette.length)];
+      ctx.fillRect(bx, by, bw, bh);
+      ctx.strokeStyle = 'rgba(30, 26, 22, 0.32)';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(bx, by, bw, bh);
+    }
+  }
+
   // Subtle organic earth grain
   for (let i = 0; i < 380; i++) {
     const gx = rand() * size;
@@ -149,18 +187,27 @@ export class SatelliteTileManager {
   private googleSessionMapType = '';
   private currentLoadGen = 0;
   private onTileUpdated?: () => void;
+  private readonly trackId: TrackId;
 
-  constructor(maxAnisotropy: number, onTileUpdated?: () => void) {
+  constructor(
+    maxAnisotropy: number,
+    onTileUpdated?: () => void,
+    originLat = WORLD_ORIGIN_LAT,
+    originLon = WORLD_ORIGIN_LON,
+    trackId: TrackId = 'aslanapa'
+  ) {
     this.maxAnisotropy = maxAnisotropy;
     this.onTileUpdated = onTileUpdated;
-    this.centerTile = latLonToTileXY(WORLD_ORIGIN_LAT, WORLD_ORIGIN_LON, SATELLITE_ZOOM);
+    this.trackId = trackId;
+    this.centerTile = latLonToTileXY(originLat, originLon, SATELLITE_ZOOM);
 
     for (let dy = -SATELLITE_GRID_RADIUS; dy <= SATELLITE_GRID_RADIUS; dy++) {
       for (let dx = -SATELLITE_GRID_RADIUS; dx <= SATELLITE_GRID_RADIUS; dx++) {
         const tx = this.centerTile.x + dx;
         const ty = this.centerTile.y + dy;
-        const bounds = tileXYToWorldBounds(tx, ty, SATELLITE_ZOOM);
-        const fallbackCanvas = createProceduralAnatolianTileCanvas(tx, ty, 256);
+        const bounds = tileXYToWorldBounds(tx, ty, SATELLITE_ZOOM, originLat, originLon);
+        const isUrbanTile = trackId === 'kutahya' && Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+        const fallbackCanvas = createProceduralAnatolianTileCanvas(tx, ty, 256, isUrbanTile);
         const texture = new THREE.CanvasTexture(fallbackCanvas);
         texture.colorSpace = THREE.SRGBColorSpace;
         texture.anisotropy = this.maxAnisotropy;
@@ -226,7 +273,10 @@ export class SatelliteTileManager {
 
   private applyProceduralFallback(): void {
     for (const tile of this.tiles) {
-      const fallbackCanvas = createProceduralAnatolianTileCanvas(tile.tx, tile.ty, 256);
+      const dx = tile.tx - this.centerTile.x;
+      const dy = tile.ty - this.centerTile.y;
+      const isUrbanTile = this.trackId === 'kutahya' && Math.abs(dx) <= 1 && Math.abs(dy) <= 1;
+      const fallbackCanvas = createProceduralAnatolianTileCanvas(tile.tx, tile.ty, 256, isUrbanTile);
       tile.imageSource = fallbackCanvas;
       tile.texture.image = fallbackCanvas;
       tile.texture.needsUpdate = true;

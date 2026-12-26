@@ -55,32 +55,56 @@ const ORIGIN_MERCATOR = latLonToMercatorMeters(WORLD_ORIGIN_LAT, WORLD_ORIGIN_LO
 // Local metric scale factor at Aslanapa latitude (~39.216° N) so 1 Three.js unit = 1 real meter
 const COS_ORIGIN_LAT = Math.cos(WORLD_ORIGIN_LAT * DEG2RAD);
 
+function getOriginProjection(originLat: number, originLon: number): {
+  mx: number;
+  my: number;
+  cosLat: number;
+} {
+  if (originLat === WORLD_ORIGIN_LAT && originLon === WORLD_ORIGIN_LON) {
+    return { mx: ORIGIN_MERCATOR.mx, my: ORIGIN_MERCATOR.my, cosLat: COS_ORIGIN_LAT };
+  }
+  const merc = latLonToMercatorMeters(originLat, originLon);
+  return { mx: merc.mx, my: merc.my, cosLat: Math.cos(originLat * DEG2RAD) };
+}
+
 /**
  * Converts real WGS84 latitude/longitude into 3D world coordinates (meters),
- * where (0, 0) is Aslanapa District Center (39.2160° N, 29.8700° E),
+ * where (0, 0) is the active track's geographic anchor (defaults to Aslanapa),
  * +X points East, and -Z points North (+Z points South).
  */
-export function latLonToWorld(lat: number, lon: number): WorldPoint2D {
+export function latLonToWorld(
+  lat: number,
+  lon: number,
+  originLat = WORLD_ORIGIN_LAT,
+  originLon = WORLD_ORIGIN_LON
+): WorldPoint2D {
   const { mx, my } = latLonToMercatorMeters(lat, lon);
-  const x = (mx - ORIGIN_MERCATOR.mx) * COS_ORIGIN_LAT;
-  const z = -(my - ORIGIN_MERCATOR.my) * COS_ORIGIN_LAT;
+  const origin = getOriginProjection(originLat, originLon);
+  const x = (mx - origin.mx) * origin.cosLat;
+  const z = -(my - origin.my) * origin.cosLat;
   return { x, z };
 }
 
 /**
  * Converts 3D world coordinates (x East, z South) back to WGS84 latitude/longitude.
  */
-export function worldToLatLon(x: number, z: number): GeoCoord {
-  const mx = ORIGIN_MERCATOR.mx + x / COS_ORIGIN_LAT;
-  const my = ORIGIN_MERCATOR.my - z / COS_ORIGIN_LAT;
+export function worldToLatLon(
+  x: number,
+  z: number,
+  originLat = WORLD_ORIGIN_LAT,
+  originLon = WORLD_ORIGIN_LON
+): GeoCoord {
+  const origin = getOriginProjection(originLat, originLon);
+  const mx = origin.mx + x / origin.cosLat;
+  const my = origin.my - z / origin.cosLat;
   return mercatorMetersToLatLon(mx, my);
 }
 
 /**
- * Converts world Y height into real altitude in meters above sea level (~1000m base).
+ * Converts world Y height into real altitude in meters above sea level.
  */
-export function worldYToElevationM(y: number): number {
-  return Math.round(WORLD_BASE_ELEVATION_M + y);
+export function worldYToElevationM(y: number, baseElevationM = WORLD_BASE_ELEVATION_M): number {
+  return Math.round(baseElevationM + y);
 }
 
 /**
@@ -111,11 +135,17 @@ export function tileXYToLatLon(tx: number, ty: number, zoom: number): GeoCoord {
  * Returns the exact 3D world bounding box of a Slippy Map tile (tx, ty, zoom)
  * anchored to the Aslanapa origin.
  */
-export function tileXYToWorldBounds(tx: number, ty: number, zoom: number): TileWorldBounds {
+export function tileXYToWorldBounds(
+  tx: number,
+  ty: number,
+  zoom: number,
+  originLat = WORLD_ORIGIN_LAT,
+  originLon = WORLD_ORIGIN_LON
+): TileWorldBounds {
   const nw = tileXYToLatLon(tx, ty, zoom);
   const se = tileXYToLatLon(tx + 1, ty + 1, zoom);
-  const pNW = latLonToWorld(nw.lat, nw.lon);
-  const pSE = latLonToWorld(se.lat, se.lon);
+  const pNW = latLonToWorld(nw.lat, nw.lon, originLat, originLon);
+  const pSE = latLonToWorld(se.lat, se.lon, originLat, originLon);
 
   const minX = Math.min(pNW.x, pSE.x);
   const maxX = Math.max(pNW.x, pSE.x);

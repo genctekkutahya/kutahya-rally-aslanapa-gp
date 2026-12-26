@@ -1,4 +1,4 @@
-import { GameMode, STORAGE_KEYS } from '../game/config/constants';
+import { GameMode, STORAGE_KEYS, TrackId } from '../game/config/constants';
 
 export interface LeaderboardEntry {
   id: string;
@@ -6,6 +6,7 @@ export interface LeaderboardEntry {
   vehicleId: string;
   vehicleName: string;
   mode: Extract<GameMode, 'race' | 'timetrial'>;
+  trackId?: TrackId;
   bestLapMs: number;
   totalTimeMs: number;
   createdAt: string;
@@ -16,6 +17,7 @@ export interface SubmitScoreInput {
   vehicleId: string;
   vehicleName: string;
   mode: Extract<GameMode, 'race' | 'timetrial'>;
+  trackId?: TrackId;
   bestLapMs: number;
   totalTimeMs: number;
 }
@@ -25,7 +27,11 @@ export interface SubmitScoreInput {
  * from localStorage (default) to Supabase PostgreSQL (`race_scores` table).
  */
 export interface LeaderboardRepository {
-  getTopScores(mode: Extract<GameMode, 'race' | 'timetrial'>, limit?: number): Promise<LeaderboardEntry[]>;
+  getTopScores(
+    mode: Extract<GameMode, 'race' | 'timetrial'>,
+    limit?: number,
+    trackId?: TrackId
+  ): Promise<LeaderboardEntry[]>;
   submitScore(entry: SubmitScoreInput): Promise<LeaderboardEntry>;
 }
 
@@ -110,6 +116,62 @@ const SEED_ENTRIES: LeaderboardEntry[] = [
     totalTimeMs: 92460,
     createdAt: '2026-11-11T17:45:00Z',
   },
+  // Kütahya Merkez GP Seeded Records
+  {
+    id: 'seed-kth-1',
+    playerName: 'Kerem Aydın (43 KTH)',
+    vehicleId: 'bmw-m3-comp',
+    vehicleName: 'BMW M3 COMPETITION',
+    mode: 'race',
+    trackId: 'kutahya',
+    bestLapMs: 93210,
+    totalTimeMs: 283950,
+    createdAt: '2026-11-20T14:00:00Z',
+  },
+  {
+    id: 'seed-kth-2',
+    playerName: 'Elif Demir (43 DPU)',
+    vehicleId: 'togg-t10x',
+    vehicleName: 'TOGG T10X',
+    mode: 'race',
+    trackId: 'kutahya',
+    bestLapMs: 96440,
+    totalTimeMs: 293120,
+    createdAt: '2026-11-22T16:15:00Z',
+  },
+  {
+    id: 'seed-kth-3',
+    playerName: 'Yusuf Çini (43 KTH)',
+    vehicleId: 'mercedes-s580',
+    vehicleName: 'MERCEDES-BENZ S 580',
+    mode: 'race',
+    trackId: 'kutahya',
+    bestLapMs: 98820,
+    totalTimeMs: 300410,
+    createdAt: '2026-11-25T18:10:00Z',
+  },
+  {
+    id: 'seed-kth-tt-1',
+    playerName: 'Kerem Aydın (43 KTH)',
+    vehicleId: 'bmw-m3-comp',
+    vehicleName: 'BMW M3 COMPETITION',
+    mode: 'timetrial',
+    trackId: 'kutahya',
+    bestLapMs: 90180,
+    totalTimeMs: 90180,
+    createdAt: '2026-11-21T15:30:00Z',
+  },
+  {
+    id: 'seed-kth-tt-2',
+    playerName: 'Deniz Koç (43 KTH)',
+    vehicleId: 'tesla-model-y',
+    vehicleName: 'TESLA MODEL Y',
+    mode: 'timetrial',
+    trackId: 'kutahya',
+    bestLapMs: 93560,
+    totalTimeMs: 93560,
+    createdAt: '2026-11-26T11:45:00Z',
+  },
 ];
 
 export interface StorageAdapter {
@@ -143,7 +205,16 @@ export class LocalLeaderboardRepository implements LeaderboardRepository {
         return [...SEED_ENTRIES];
       }
       const parsed = JSON.parse(raw) as LeaderboardEntry[];
-      return Array.isArray(parsed) && parsed.length > 0 ? parsed : [...SEED_ENTRIES];
+      if (!Array.isArray(parsed) || parsed.length === 0) {
+        return [...SEED_ENTRIES];
+      }
+      const hasKutahya = parsed.some((e) => e.trackId === 'kutahya');
+      if (!hasKutahya) {
+        const merged = [...parsed, ...SEED_ENTRIES.filter((e) => e.trackId === 'kutahya')];
+        this.storage.setItem(STORAGE_KEYS.LEADERBOARD, JSON.stringify(merged));
+        return merged;
+      }
+      return parsed;
     } catch {
       return [...SEED_ENTRIES];
     }
@@ -161,9 +232,12 @@ export class LocalLeaderboardRepository implements LeaderboardRepository {
 
   public async getTopScores(
     mode: Extract<GameMode, 'race' | 'timetrial'>,
-    limit = 10
+    limit = 10,
+    trackId: TrackId = 'aslanapa'
   ): Promise<LeaderboardEntry[]> {
-    const all = this.loadAll().filter((e) => e.mode === mode);
+    const all = this.loadAll().filter(
+      (e) => e.mode === mode && (e.trackId ?? 'aslanapa') === trackId
+    );
     all.sort((a, b) =>
       mode === 'race' ? a.totalTimeMs - b.totalTimeMs : a.bestLapMs - b.bestLapMs
     );
@@ -178,6 +252,7 @@ export class LocalLeaderboardRepository implements LeaderboardRepository {
       vehicleId: input.vehicleId,
       vehicleName: input.vehicleName,
       mode: input.mode,
+      trackId: input.trackId ?? 'aslanapa',
       bestLapMs: Math.round(input.bestLapMs),
       totalTimeMs: Math.round(input.totalTimeMs),
       createdAt: new Date().toISOString(),
@@ -226,7 +301,8 @@ export class SupabaseLeaderboardRepository implements LeaderboardRepository {
 
   public async getTopScores(
     mode: Extract<GameMode, 'race' | 'timetrial'>,
-    limit = 10
+    limit = 10,
+    trackId: TrackId = 'aslanapa'
   ): Promise<LeaderboardEntry[]> {
     try {
       const orderCol = mode === 'race' ? 'total_time_ms' : 'best_lap_ms';
@@ -246,22 +322,26 @@ export class SupabaseLeaderboardRepository implements LeaderboardRepository {
         vehicle_id: string;
         vehicle_name: string;
         mode: 'race' | 'timetrial';
+        track_id?: TrackId;
         best_lap_ms: number;
         total_time_ms: number;
         created_at: string;
       }>;
-      return rows.map((r) => ({
-        id: r.id,
-        playerName: r.player_name,
-        vehicleId: r.vehicle_id,
-        vehicleName: r.vehicle_name,
-        mode: r.mode,
-        bestLapMs: r.best_lap_ms,
-        totalTimeMs: r.total_time_ms,
-        createdAt: r.created_at,
-      }));
+      return rows
+        .map((r) => ({
+          id: r.id,
+          playerName: r.player_name,
+          vehicleId: r.vehicle_id,
+          vehicleName: r.vehicle_name,
+          mode: r.mode,
+          trackId: r.track_id ?? 'aslanapa',
+          bestLapMs: r.best_lap_ms,
+          totalTimeMs: r.total_time_ms,
+          createdAt: r.created_at,
+        }))
+        .filter((e) => e.trackId === trackId);
     } catch {
-      return this.fallback.getTopScores(mode, limit);
+      return this.fallback.getTopScores(mode, limit, trackId);
     }
   }
 

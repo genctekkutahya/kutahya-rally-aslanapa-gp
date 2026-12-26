@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { MinimapActor } from '../config/constants';
+import { MinimapActor, TrackId } from '../config/constants';
 import { getVehicleById } from '../config/vehicles';
 import { CollidableCar } from '../physics/CollisionSystem';
 import { RoadSpline } from '../physics/RoadSpline';
@@ -69,10 +69,16 @@ const RURAL_TRACTOR_PRESETS = [
   },
 ];
 
+const KUTAHYA_TRACTOR_OVERRIDES: { label: string; plate: string; initialT: number }[] = [
+  { label: 'Yoncalı Traktörü', plate: '43 KTH 118', initialT: 0.24 },
+  { label: 'Parmakören Traktörü', plate: '43 KTH 246', initialT: 0.44 },
+  { label: 'Enne Traktörü', plate: '43 KTH 372', initialT: 0.64 },
+];
+
 /**
  * Manages 3 authentic slow-moving Anatolian farm tractors cruising in the right-hand lane
- * along Aslanapa's rural village stretches (Örenköy, Kureyşler, Çalköy) with rotating
- * amber warning beacons, diesel exhaust puffs, and optional hay-bale farm trailers (römork).
+ * along peri-urban & rural stretches with rotating amber warning beacons, diesel exhaust puffs,
+ * and optional hay-bale farm trailers (römork).
  */
 export class TractorTrafficController {
   public readonly group = new THREE.Group();
@@ -149,6 +155,23 @@ export class TractorTrafficController {
     for (const u of this.units) {
       u.rig.setHeadlights(on);
     }
+  }
+
+  public setTrack(trackId: TrackId, spline: RoadSpline): void {
+    this.units.forEach((u, idx) => {
+      const base = RURAL_TRACTOR_PRESETS[idx];
+      if (trackId === 'kutahya') {
+        const ov = KUTAHYA_TRACTOR_OVERRIDES[idx] ?? KUTAHYA_TRACTOR_OVERRIDES[0];
+        u.label = ov.label;
+        u.plate = ov.plate;
+        u.initialT = ov.initialT;
+      } else {
+        u.label = base.label;
+        u.plate = base.plate;
+        u.initialT = base.initialT;
+      }
+    });
+    this.reset(spline);
   }
 
   public reset(spline: RoadSpline): void {

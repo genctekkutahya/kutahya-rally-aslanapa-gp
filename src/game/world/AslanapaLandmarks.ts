@@ -2219,7 +2219,7 @@ export function buildAslanapaLandmarks(
     // Exact road-facing yaw so local +Z points directly toward the asphalt!
     const rotY = Math.atan2(-pose.right.x * sideSign, -pose.right.z * sideSign);
 
-    let complex: THREE.Group;
+    let complex: THREE.Group | null = null;
     switch (def.id) {
       case 'okumuslar-petrol':
         complex = buildOkumuslarPetrol(
@@ -2359,7 +2359,11 @@ export function buildAslanapaLandmarks(
           i * 1.1
         );
         break;
+      default:
+        continue;
     }
+
+    if (!complex) continue;
 
     complex.position.set(wx, wy - 0.08, wz);
     complex.rotation.y = rotY;
